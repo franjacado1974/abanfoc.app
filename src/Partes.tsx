@@ -978,7 +978,13 @@ export default function Partes() {
         setDownloadStepText('Generando Albarán...');
         await new Promise(r => setTimeout(r, 60));
         let numeroPedido = (parte as any).numeroPedido || '';
-        let itemsValorados: any[] | undefined = undefined;
+        let itemsAlbaranGuardado: any[] | undefined = undefined;
+        let firmaClienteAlb = firmaCliente;
+        let firmaTecnicoAlb = firmaTecnico;
+        let nombreFirmanteAlb = nombreFirmante;
+        let numMantAlb = numeroMantenimiento;
+        let fechaAlb = parte.fechaCreacion;
+
         try {
           const albaranesCol = collection(db, 'albaranes');
           let q = query(albaranesCol, where('parteId', '==', parte.id));
@@ -987,26 +993,45 @@ export default function Partes() {
             q = query(albaranesCol, where('parteId', '==', (parte as any)._docId));
             snap = await getDocs(q);
           }
+          let albData: any = null;
           if (!snap.empty) {
-            snap.docs.forEach(d => {
-              const albData = d.data();
-              if (albData && albData.numeroPedido && !numeroPedido) {
-                numeroPedido = albData.numeroPedido;
-              }
-              if (albData && !albData.sinValorar && Array.isArray(albData.items) && albData.items.length > 0) {
-                itemsValorados = albData.items;
-              }
-            });
+            // Priorizar el registro más reciente/completo con firmas e items
+            const docsData = snap.docs.map(d => d.data());
+            albData = docsData.find(a => Array.isArray(a.items) && a.items.length > 0 && a.firmaCliente) ||
+              docsData.find(a => Array.isArray(a.items) && a.items.length > 0) ||
+              docsData[0];
+          } else {
+            const localAlbs = JSON.parse(localStorage.getItem('firecheck_db_albaranes') || '[]');
+            albData = localAlbs.find((a: any) =>
+              a.parteId === parte.id ||
+              ((parte as any)._docId && a.parteId === (parte as any)._docId) ||
+              ((parte as any).albaranId && a.id === (parte as any).albaranId)
+            );
+          }
+
+          if (albData) {
+            if (albData.numeroPedido && !numeroPedido) numeroPedido = albData.numeroPedido;
+            if (Array.isArray(albData.items) && albData.items.length > 0) {
+              itemsAlbaranGuardado = albData.items;
+            }
+            if (albData.firmaCliente) firmaClienteAlb = albData.firmaCliente;
+            if (albData.firmaTecnico) firmaTecnicoAlb = albData.firmaTecnico;
+            if (albData.nombreFirmante) nombreFirmanteAlb = albData.nombreFirmante;
+            if (albData.numeroMantenimiento) numMantAlb = albData.numeroMantenimiento;
+            if (albData.fechaCreacion) fechaAlb = albData.fechaCreacion;
           }
         } catch (err) {
-          console.error("Error fetching albaran for numeroPedido:", err);
+          console.error("Error fetching albaran for numeroPedido/items:", err);
         }
 
         if (downloadOptions.albaranSinValorar) {
           setDownloadStepText('Generando Albarán Sin Valorar...');
+          const itemsSinValorar = itemsAlbaranGuardado
+            ? itemsAlbaranGuardado.map((it: any) => ({ ...it, precioUnidad: 0, descuento: 0, subtotal: 0 }))
+            : undefined;
           await generarAlbaranPDF(
-            cliente, centro, equiposTodos, numeroMantenimiento, tecnicoNombre,
-            firmaCliente, firmaTecnico, nombreFirmante, undefined, empresaSeleccionada, false, 'ALBARÁN DE REVISIÓN (SIN VALORAR)', parte.periodicidad, sistemasDelCentro, numeroPedido, parte.fechaCreacion, true
+            cliente, centro, equiposTodos, numMantAlb, tecnicoNombre,
+            firmaClienteAlb, firmaTecnicoAlb, nombreFirmanteAlb, itemsSinValorar, empresaSeleccionada, false, 'ALBARÁN DE REVISIÓN (SIN VALORAR)', parte.periodicidad, sistemasDelCentro, numeroPedido, fechaAlb, true
           );
         }
         if (downloadOptions.albaranValorado) {
@@ -1024,8 +1049,8 @@ export default function Partes() {
             console.error("Error resolviendo empresa ABANFOC para Albarán Valorado:", err);
           }
           await generarAlbaranPDF(
-            cliente, centro, equiposTodos, numeroMantenimiento, tecnicoNombre,
-            firmaCliente, firmaTecnico, nombreFirmante, itemsValorados, empresaAbanfoc || empresaSeleccionada, false, 'ALBARÁN DE REVISIÓN (VALORADO)', parte.periodicidad, sistemasDelCentro, numeroPedido, parte.fechaCreacion, false
+            cliente, centro, equiposTodos, numMantAlb, tecnicoNombre,
+            firmaClienteAlb, firmaTecnicoAlb, nombreFirmanteAlb, itemsAlbaranGuardado, empresaAbanfoc || empresaSeleccionada, false, 'ALBARÁN DE REVISIÓN (VALORADO)', parte.periodicidad, sistemasDelCentro, numeroPedido, fechaAlb, false
           );
         }
       }

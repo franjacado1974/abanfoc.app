@@ -1978,3 +1978,40 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
 
 
 
+
+
+---
+
+## REGLA 149 — Blindaje de Albaranes Unificados en `Documentos / Albaranes`
+- **Menú Único en `Sidebar.tsx` y Rutas en `App.tsx`**:
+  - Los antiguos menús *Albarán de Revisión* (`albaranes-revision`) y *Albarán de Trabajo* (`albaranes-trabajo`) quedan eliminados.
+  - Existe un único menú **`Albaranes`** dentro de **Documentos** (`/albaranes`) que carga `<Albaranes key="todos" tipoAlbaranFiltro="todos" />`.
+- **Unificación de Generación (`RevisionChecklist.tsx` y `PartesTrabajoOperaciones.tsx`)**:
+  - Al finalizar cualquier revisión, instalación, reparación, aviso/urgencia o trabajo se genera un **único albarán** (`albaranUnificado`) con el `empresaId` de la empresa mantenedora elegida en el trabajo/centro.
+- **Listado Único con Tipo de Trabajo y Empresa Mantenedora (`Albaranes.tsx`)**:
+  - Muestra una única lista (`albaranesUnificados`) con filtros por tipo de trabajo (`Revisión`, `Instalación`, `Reparación`, `Aviso / Urgencia`, `Otros trabajos`) y columnas **Tipo** y **Empresa** (solo nombre de la empresa mantenedora, sin miniatura de logotipo en la fila).
+  - En `prepararDatosAlbaranPDF`, el PDF usa siempre el logotipo y datos de la empresa mantenedora del albarán/centro.
+  - Se mantienen todas las acciones de fila (vista previa PDF, descarga PDF, crear factura, editar, duplicar, eliminar/papelera y estado `Facturado` / `Pendiente`).
+- **Resumen Automático por Correo (`firebase.tsx`)**:
+  - `addAlbaran` envía siempre el correo resumen a `abanfoc@abanfoc.es` mediante `enviarCorreoAlbaran(finalAlbaran)` indicando: `Ha finalizado un trabajo generando un albarán tipo: [TIPO] del cliente: [CLIENTE] de la empresa mantenedora: [EMPRESA]` con el PDF adjunto.
+
+
+---
+
+## REGLA 150 — Blindaje de Ventana "Añadir Extra al Albarán" al Finalizar Revisión (`RevisionChecklist.tsx`)
+- **Secuencia Obligatoria al Pulsar Finalizar**:
+  - Tras responder a la pregunta de retimbrado (`showPreguntaRetimbrarModal`), debe mostrarse obligatoriamente la ventana modal `showPreguntaExtraAlbaranModal` con la pregunta exacta: **"Has finalizado la revisión, ¿quieres añadir algo extra al albarán?"**.
+  - Si el usuario pulsa **No**: limpia `extraAlbaranItems` (`null`) y llama directamente a `handleConfirmarPreCierre()` para abrir las firmas.
+  - Si el usuario pulsa **Sí**: precarga `extraAlbaranItems` mediante `construirLineasAlbaranRevision(resolverCentroActualizado())` con las líneas de la revisión preescritas y abre `showEditorExtraAlbaranModal`, permitiendo editar/añadir líneas extra y pulsar **"Ir a las Firmas"** para pasar al modal de firmas conservando esas líneas en el albarán final.
+
+
+---
+
+## REGLA 151 — Blindaje de Coincidencia 1:1 de Albarán entre Correo, Menú Albaranes y Descarga de Revisión (`RevisionChecklist.tsx`, `Albaranes.tsx`, `Partes.tsx`)
+- **Formulario Completo de Albarán con Firma Definitiva (`RevisionChecklist.tsx` + `Albaranes.tsx`)**:
+  - Al pulsar **Sí** en *"Has finalizado la revisión, ¿quieres añadir algo extra al albarán?"*, se abre el formulario completo de `<Albaranes>` (`embeddedInitialForm`) con todas las funciones del albarán (empresa mantenedora, cliente, centro, nº pedido, catálogo, descuentos, IVA y campos de firma).
+  - La firma realizada en ese albarán y el botón **`Finalizar Revisión y Guardar Albarán`** es definitiva para el parte, acta, certificado, albarán único y correo.
+- **Unicidad 1:1 en Firestore, Lista y Descarga (`RevisionChecklist.tsx`, `Albaranes.tsx`, `Partes.tsx`)**:
+  - `RevisionChecklist.tsx` limpia cualquier albarán previo del mismo `parteId` antes de guardar el `albaranUnificado` definitivo y vincula `albaranId` al parte.
+  - `Albaranes.tsx` deduplica por origen (`parteId` / `reparacionId` / `instalacionId` / `urgenciaId`) en `albaranesUnificados` conservando el registro más completo/reciente.
+  - `Partes.tsx` al descargar documentos de la revisión (`albaranSinValorar` y `albaranValorado`) recupera los `items` completos del albarán guardado (`itemsAlbaranGuardado`, incluyendo revisión + extras añadidos), sus firmas, nº de mantenimiento, nº de pedido y fecha, para que coincida exactamente con el correo y el listado.

@@ -1272,12 +1272,6 @@ async function enviarCorreoAlbaran(albaran: Albaran) {
       fechaStr = albaran.fechaCreacion || '';
     }
 
-    // Formatear asunto del correo
-    let subjectStr = `Albarán recibido de : ${clienteName}`;
-    if (centroName && centroName !== 'Centro desconocido' && centroName !== clienteName) {
-      subjectStr = `Albarán recibido de : ${clienteName} / ${centroName}`;
-    }
-
     // Formatear moneda
     const formatMoneda = (val: number) => {
       return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(val || 0);
@@ -1333,6 +1327,19 @@ async function enviarCorreoAlbaran(albaran: Albaran) {
         if (localEmp && typeof localEmp === 'object') empresaData = localEmp;
       } catch {}
     }
+
+    const titAlb = (albaran.titulo || '').toLowerCase();
+    const tipoTrabajo = albaran.urgenciaId || titAlb.includes('urgenci') || titAlb.includes('aviso') || titAlb.includes('averí') || titAlb.includes('averi')
+      ? 'Aviso / Urgencia'
+      : albaran.instalacionId || titAlb.includes('instalaci') || titAlb.includes('obra')
+      ? 'Instalación'
+      : albaran.reparacionId || titAlb.includes('reparaci')
+      ? 'Reparación'
+      : albaran.parteId || albaran.tipoAlbaran === 'revision' || titAlb.includes('revisión') || titAlb.includes('revision') || titAlb.includes('mantenimiento')
+      ? 'Revisión'
+      : 'Trabajo';
+    const empresaNombre = empresaData?.nombre || 'Empresa mantenedora';
+    const subjectStr = `Ha finalizado un trabajo generando un albarán tipo: ${tipoTrabajo} del cliente: ${clienteName} de la empresa mantenedora: ${empresaNombre}`;
 
     // 5. Generar el PDF del albarán para adjuntarlo al correo
     let attachments: { filename: string; content: string; encoding: string; contentType: string }[] | undefined = undefined;
@@ -1400,6 +1407,9 @@ async function enviarCorreoAlbaran(albaran: Albaran) {
         html: `
           <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 12px; background-color: #ffffff;">
             <h2 style="color: #800020; border-bottom: 2px solid #800020; padding-bottom: 10px; margin-top: 0;">Detalles del Albarán: ${docId}</h2>
+            <p style="margin: 0 0 16px 0; padding: 12px 14px; background-color: #f8fafc; border-left: 4px solid #800020; border-radius: 6px; font-size: 14px; color: #1e293b;">
+              Ha finalizado un trabajo generando un albarán tipo: <b>${tipoTrabajo}</b> del cliente: <b>${clienteName}</b> de la empresa mantenedora: <b>${empresaNombre}</b>.
+            </p>
             
             <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
               <tr>
@@ -1805,14 +1815,11 @@ export async function addAlbaran(albaran: Albaran) {
       localStorage.setItem('firecheck_db_albaranes', JSON.stringify(filtered));
     } catch {}
 
-    // Al firmar un parte o crear albarán de facturación, NO enviar al correo el albarán de facturación (solo el de revisión sin valorar)
-    const esFacturacionDeParte = finalAlbaran.tipoAlbaran === 'facturacion';
-    if (!esFacturacionDeParte) {
-      try {
-        await enviarCorreoAlbaran(finalAlbaran);
-      } catch (emailErr) {
-        console.error('Error in enviarCorreoAlbaran inside addAlbaran:', emailErr);
-      }
+    // Enviar resumen por correo al generar cualquier albarán
+    try {
+      await enviarCorreoAlbaran(finalAlbaran);
+    } catch (emailErr) {
+      console.error('Error in enviarCorreoAlbaran inside addAlbaran:', emailErr);
     }
 
     return finalAlbaran;

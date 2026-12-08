@@ -969,7 +969,21 @@ export default function Presupuestos() {
       } else {
         const saved = await addPresupuesto(presupuestoData);
         if (saved) {
-          setPresupuestos(prev => [saved as any, ...prev]);
+          setPresupuestos(prev => {
+            const savedDocId = (saved as any)._docId;
+            const exists = prev.some(item =>
+              (savedDocId && (item as any)._docId === savedDocId) ||
+              (saved.id && item.id === saved.id)
+            );
+            if (exists) {
+              return prev.map(item =>
+                ((savedDocId && (item as any)._docId === savedDocId) || (saved.id && item.id === saved.id))
+                  ? (saved as any)
+                  : item
+              );
+            }
+            return [saved as any, ...prev];
+          });
           if (!cerrarAlFinal) {
             setEditingPresupuesto(saved as any);
           }

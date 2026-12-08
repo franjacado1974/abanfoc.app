@@ -36,6 +36,7 @@ export interface Cliente {
   vencimiento?: string;
   iban?: string;
   notas?: string;
+  planificacionActiva?: boolean;
 }
 
 interface EmpresaData {
@@ -89,6 +90,7 @@ export interface Centro {
   vencimiento?: string;
   iban?: string;
   notas?: string;
+  planificacionActiva?: boolean;
 }
 
 export interface Parte {
@@ -202,7 +204,8 @@ const emptyCentro: Centro = {
   poblacion: '', cp: '', provincia: '', telefono: '', contacto: '', correo: '',
   correoGeneral: '', correoAdministracion: '', correoFacturacion: '', correoMantenimiento: '', correoCompras: '', correoPedidos: '', correoOtro: '',
   periodicidad: [], mesesRevision: [],
-  formaPago: '', vencimiento: '', iban: '', notas: ''
+  formaPago: '', vencimiento: '', iban: '', notas: '',
+  planificacionActiva: false
 };
 
 export default function Centros({ hideHeader }: { hideHeader?: boolean } = {}) {
@@ -574,25 +577,28 @@ export default function Centros({ hideHeader }: { hideHeader?: boolean } = {}) {
     if (!form.nombre.trim()) return alert('El nombre del centro es obligatorio.');
 
     const missingFields = [];
+    const planificacionOn = form.planificacionActiva !== false;
 
-    // 1. Periodicidad
-    if (!form.periodicidad || form.periodicidad.length === 0) {
-      missingFields.push('Periodicidad (debes configurar al menos una frecuencia: Mensual, Trimestral o Anual).');
-    }
+    if (planificacionOn) {
+      // 1. Periodicidad
+      if (!form.periodicidad || form.periodicidad.length === 0) {
+        missingFields.push('Periodicidad (debes configurar al menos una frecuencia: Mensual, Trimestral o Anual).');
+      }
 
-    // 2. Contrato de Mantenimiento
-    if (!form.numeroContrato || String(form.numeroContrato).trim() === '') {
-      missingFields.push('Contrato de Mantenimiento (debes completar los datos del contrato).');
-    }
+      // 2. Contrato de Mantenimiento
+      if (!form.numeroContrato || String(form.numeroContrato).trim() === '') {
+        missingFields.push('Contrato de Mantenimiento (debes completar los datos del contrato).');
+      }
 
-    // 3. Asignar Técnico
-    if (!form.tecnicoId || String(form.tecnicoId).trim() === '') {
-      missingFields.push('Asignar Técnico (debes asignar un técnico al centro).');
-    }
+      // 3. Asignar Técnico
+      if (!form.tecnicoId || String(form.tecnicoId).trim() === '') {
+        missingFields.push('Asignar Técnico (debes asignar un técnico al centro).');
+      }
 
-    // 4. Empresa Mantenedora
-    if (!form.empresaId || String(form.empresaId).trim() === '') {
-      missingFields.push('Empresa Mantenedora (debes asignar la empresa mantenedora).');
+      // 4. Empresa Mantenedora
+      if (!form.empresaId || String(form.empresaId).trim() === '') {
+        missingFields.push('Empresa Mantenedora (debes asignar la empresa mantenedora).');
+      }
     }
 
     // 5. Editar Centro (datos generales obligatorios, válidos para nuevo y edición)
@@ -613,11 +619,13 @@ export default function Centros({ hideHeader }: { hideHeader?: boolean } = {}) {
       missingFields.push('Datos del Centro (faltan rellenar los siguientes datos: ' + emptyGeneral.join(', ') + ').');
     }
 
-    // 6. Ver Sistemas
-    const docId = form._docId || form.id;
-    const sistCount = centroSistemas.filter(s => s.centroId === docId || s.centroId === form.id).length;
-    if (sistCount === 0) {
-      missingFields.push('Ver Sistemas (debes añadir al menos 1 sistema instalado al centro).');
+    // 6. Ver Sistemas (solo obligatorio si Planificación está en ON)
+    if (planificacionOn) {
+      const docId = form._docId || form.id;
+      const sistCount = centroSistemas.filter(s => s.centroId === docId || s.centroId === form.id).length;
+      if (sistCount === 0) {
+        missingFields.push('Ver Sistemas (debes añadir al menos 1 sistema instalado al centro).');
+      }
     }
 
     if (missingFields.length > 0) {
@@ -2715,11 +2723,38 @@ const renderModals = () => {
                 {form.id ? (
                   <div className="bg-zinc-50 p-4 rounded-2xl border border-zinc-100 h-full flex flex-col justify-between">
                     <div className="space-y-4">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <h2 className="text-xs font-bold text-zinc-900 uppercase tracking-wide">4. Configuración y Asignaciones</h2>
-                        <span className="text-[9px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full uppercase">Pulsa para configurar</span>
+                        <button
+                          type="button"
+                          onClick={() => setForm(prev => ({ ...prev, planificacionActiva: !(prev.planificacionActiva !== false) }))}
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-extrabold transition-all cursor-pointer border shadow-xs ${
+                            form.planificacionActiva !== false
+                              ? 'bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700'
+                              : 'bg-zinc-200 text-zinc-700 border-zinc-300 hover:bg-zinc-300'
+                          }`}
+                          title={form.planificacionActiva !== false ? 'Planificación activada (ON) - Pulsa para desactivar' : 'Planificación desactivada (OFF) - Pulsa para activar'}
+                        >
+                          <span>Planificación</span>
+                          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                            form.planificacionActiva !== false ? 'bg-white text-emerald-700' : 'bg-zinc-500 text-white'
+                          }`}>
+                            {form.planificacionActiva !== false ? 'ON' : 'OFF'}
+                          </span>
+                        </button>
                       </div>
-                      
+
+                      {form.planificacionActiva === false ? (
+                        <div className="bg-white border-2 border-dashed border-zinc-200 rounded-2xl p-6 text-center space-y-2">
+                          <p className="text-xs font-bold text-zinc-700">Planificación desactivada (OFF)</p>
+                          <p className="text-[11px] text-zinc-500 leading-relaxed">
+                            Las opciones de periodicidad, contrato, técnico, empresa y sistemas están ocultas y este centro no aparecerá en las columnas de Planificación.
+                          </p>
+                          <p className="text-[11px] text-zinc-400">
+                            Pulsa <strong>Planificación ON</strong> cuando quieras planificar o reactivar sus revisiones.
+                          </p>
+                        </div>
+                      ) : (
                       <div className="space-y-3">
                         {/* Periodicidad */}
                         <button
@@ -2835,6 +2870,7 @@ const renderModals = () => {
                           <ChevronRight className="w-5 h-5 text-zinc-350 group-hover:text-blue-500 transition-colors shrink-0" />
                         </button>
                       </div>
+                      )}
                     </div>
                   </div>
                 ) : (

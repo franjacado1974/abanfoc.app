@@ -721,7 +721,16 @@ function DashboardHome({ loggedUser, onLogout, onNavigate }: DashboardTecnicoPro
 
 // ─── WRAPPER PRINCIPAL CON ESTADO DE NAVEGACIÓN ───────────────────────────────
 function TecnicoApp({ loggedUser, onLogout }: DashboardTecnicoProps) {
-  const [currentView, setCurrentView] = useState<TecnicoView>('dashboard');
+  const [currentView, setCurrentView] = useState<TecnicoView>(() => {
+    try {
+      const ret = sessionStorage.getItem('tecnico_return_view') as TecnicoView | null;
+      if (ret) {
+        sessionStorage.removeItem('tecnico_return_view');
+        return ret;
+      }
+    } catch { /* ignore */ }
+    return 'dashboard';
+  });
   const [calendarioTab, setCalendarioTab] = useState<'tareas' | 'laboral' | 'vacaciones'>('tareas');
 
   if (currentView === 'partes-trabajo') {

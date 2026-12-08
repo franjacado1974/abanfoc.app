@@ -5903,32 +5903,17 @@ export const generarAlbaranPDF = async (
   let subtotalTotal = 0;
 
   if (items && items.length > 0) {
-    // Deduplicación inteligente: si existen dos líneas de cuota fija, conservar únicamente una (la descriptiva oficial)
-    let cuotaEncontrada = false;
+    // Excluir cualquier línea de cuota trimestral/anual/mensual para que nunca aparezca en el albarán
     const esLineaCuotaGen = (it: any) => {
       const d = (it.descripcion || '').toLowerCase();
       const c = (it.concepto || '').toLowerCase();
       return d.includes('cuota') || c.includes('cuota') || d.includes('revisión sistemas') || d.includes('revision sistemas');
     };
 
-    const itemsLimpios = items.filter(item => {
-      if (esLineaCuotaGen(item)) {
-        if (!cuotaEncontrada) {
-          cuotaEncontrada = true;
-          return true;
-        }
-        return false; // Eliminar línea de cuota duplicada
-      }
-      return true;
-    });
+    const itemsLimpios = items.filter(item => !esLineaCuotaGen(item));
 
     tableData = itemsLimpios.map(item => {
-      let desc = (item.descripcion || '').trim();
-      if (desc.toLowerCase().startsWith('cuota fija de mantenimiento contratada')) {
-        const perL = (periodicidad || 'trimestral').toLowerCase();
-        const tipoPer = perL.includes('anual') ? 'anual' : perL.includes('semestral') ? 'semestral' : perL.includes('mensual') ? 'mensual' : 'trimestral';
-        desc = `Cuota ${tipoPer} revisión sistemas contra incendios`;
-      }
+      const desc = (item.descripcion || '').trim();
       const formattedDesc = desc ? desc.charAt(0).toUpperCase() + desc.slice(1).toLowerCase() : '';
       const dtoVal = Number((item as any).descuento) || 0;
       const dtoStr = dtoVal > 0 ? `${dtoVal}%` : '0%';

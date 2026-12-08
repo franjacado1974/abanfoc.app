@@ -230,38 +230,43 @@ export default function Notas({ user }: NotasProps) {
       const maxW = pageW - margin * 2;
       let y = 18;
 
+      const drawCabeceraNotaPdf = () => {
+        y = 18;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(16);
+        doc.setTextColor(15, 35, 66);
+        const titleLines = doc.splitTextToSize((nota.lugar || 'NOTA').toUpperCase(), maxW);
+        doc.text(titleLines, margin, y);
+        y += titleLines.length * 7 + 2;
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(100, 116, 139);
+        const meta = `Categoría: ${nota.categoria}  |  Prioridad: ${nota.prioridad}  |  Autor: ${nota.usuarioNombre || 'Usuario'}`;
+        doc.text(meta, margin, y);
+        y += 5;
+
+        if (nota.alarmaActiva && nota.alarmaFecha) {
+          const fAlarma = `${nota.alarmaFecha.slice(8, 10)}/${nota.alarmaFecha.slice(5, 7)}/${nota.alarmaFecha.slice(0, 4)} ${nota.alarmaFecha.slice(11, 16)}`;
+          doc.setTextColor(180, 83, 9);
+          doc.text(`Alarma programada: ${fAlarma}`, margin, y);
+          y += 5;
+        }
+
+        doc.setDrawColor(203, 213, 225);
+        doc.line(margin, y, pageW - margin, y);
+        y += 6;
+      };
+
       const ensureSpace = (needed: number) => {
         if (y + needed > 282) {
           doc.addPage();
-          y = 18;
+          drawCabeceraNotaPdf();
         }
       };
 
-      // Cabecera
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(16);
-      doc.setTextColor(15, 35, 66);
-      const titleLines = doc.splitTextToSize((nota.lugar || 'NOTA').toUpperCase(), maxW);
-      doc.text(titleLines, margin, y);
-      y += titleLines.length * 7 + 2;
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      doc.setTextColor(100, 116, 139);
-      const meta = `Categoría: ${nota.categoria}  |  Prioridad: ${nota.prioridad}  |  Autor: ${nota.usuarioNombre || 'Usuario'}`;
-      doc.text(meta, margin, y);
-      y += 5;
-
-      if (nota.alarmaActiva && nota.alarmaFecha) {
-        const fAlarma = `${nota.alarmaFecha.slice(8, 10)}/${nota.alarmaFecha.slice(5, 7)}/${nota.alarmaFecha.slice(0, 4)} ${nota.alarmaFecha.slice(11, 16)}`;
-        doc.setTextColor(180, 83, 9);
-        doc.text(`Alarma programada: ${fAlarma}`, margin, y);
-        y += 5;
-      }
-
-      doc.setDrawColor(203, 213, 225);
-      doc.line(margin, y, pageW - margin, y);
-      y += 6;
+      // Cabecera primera hoja
+      drawCabeceraNotaPdf();
 
       // Motivo (sin etiqueta "MOTIVO / QUÉ HAY QUE HACER:")
       if (nota.motivo && nota.motivo.trim()) {
@@ -294,7 +299,12 @@ export default function Notas({ user }: NotasProps) {
         let prevPlanoElementos: NotaPlanoElemento[] = [];
         for (let i = 0; i < nota.secciones.length; i++) {
           const sec = nota.secciones[i];
-          ensureSpace(16);
+          if (i > 0) {
+            doc.addPage();
+            drawCabeceraNotaPdf();
+          } else {
+            ensureSpace(16);
+          }
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(11);
           doc.setTextColor(15, 35, 66);

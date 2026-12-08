@@ -1,4 +1,4 @@
-export const APP_VERSION = 'V.28.11.26.A';
+export const APP_VERSION = 'V.08.12.26.A';
 
 export const FAMILIAS_SISTEMAS_EXISTENTES: string[] = [
   'SISTEMA EXTINTORES',

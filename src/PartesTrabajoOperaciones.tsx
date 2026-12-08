@@ -55,7 +55,6 @@ import {
   obtenerSiguienteNumeroAlbaran,
   extraerSufijoSecuencia,
   obtenerEmpresaPorDefecto,
-  obtenerEmpresaAvanfoc,
   type ReparacionItem,
   type InstalacionItem,
   type UrgenciaItem,
@@ -1270,23 +1269,18 @@ export default function PartesTrabajoOperaciones({
       tieneFirma ? 'Finalizado' : estadoTareaActual;
 
     const fechaCreacionFinal = form.fechaCreacion || new Date().toISOString();
-    const itemsSinValorar = (form.items || []).map(it => ({
-      ...it,
-      precioUnidad: 0,
-      descuento: 0,
-      subtotal: 0
-    }));
+    const existingAlb = albaranes.find(a => a.id === (existingAlbaranId || form.id));
 
-    // 1. Albarán de Trabajo (Operaciones / Albarán de Trabajo: siempre sin valorar y con logo de la mantenedora elegida)
-    const albaranTrabajo: Albaran = {
+    // Albarán único unificado (Documentos / Albaranes: con el logotipo de la empresa mantenedora elegida)
+    const albaranUnificado: Albaran = {
       ...form,
       tipoAlbaran: 'trabajo',
-      sinValorar: true,
-      facturado: true, // El albarán de trabajo sin valorar no queda pendiente de facturar
-      items: itemsSinValorar,
+      sinValorar: false,
+      facturado: existingAlb?.facturado ?? form.facturado ?? false,
+      items: form.items || [],
       firmaCliente,
       firmaTecnico,
-      fechaCreacion: fechaCreacionFinal
+      fechaCreacion: existingAlb?.fechaCreacion || fechaCreacionFinal
     };
 
     setIsSending(true);
@@ -1295,75 +1289,26 @@ export default function PartesTrabajoOperaciones({
 
     try {
       setSendProgress(45);
-      let finalAlbaranId = albaranTrabajo.id;
+      let finalAlbaranId = albaranUnificado.id;
 
-      if (existingAlbaranId || albaranes.some(a => a.id === albaranTrabajo.id)) {
-        await updateAlbaran(albaranTrabajo);
+      if (existingAlbaranId || albaranes.some(a => a.id === albaranUnificado.id)) {
+        await updateAlbaran(albaranUnificado);
       } else {
-        const saved = await addAlbaran(albaranTrabajo);
-        finalAlbaranId = saved.id || albaranTrabajo.id;
+        const saved = await addAlbaran(albaranUnificado);
+        finalAlbaranId = saved.id || albaranUnificado.id;
       }
-
-      // 2. Albarán para Facturar (Documentos / Albaranes para Facturar: SIEMPRE logo ABANFOC y con valoración si existe, no se envía al correo)
-      let empresasDisponibles = empresas;
-      if (!empresasDisponibles || empresasDisponibles.length === 0) {
-        try {
-          const { getDocs: fetchDocs } = await import('firebase/firestore');
-          const snapEmp = await fetchDocs(collection(db, 'empresa'));
-          empresasDisponibles = snapEmp.docs.map((d: any) => ({ _docId: d.id, id: d.id, ...(d.data() as any) }));
-        } catch {}
-      }
-      const abanfocEmp = obtenerEmpresaAvanfoc(empresasDisponibles);
-      const abanfocId = abanfocEmp ? ((abanfocEmp as any)._docId || abanfocEmp.id) : form.empresaId;
 
       const docId = selectedTarea._docId || selectedTarea.id;
-      const existingFact = albaranes.find(a =>
-        a.tipoAlbaran === 'facturacion' && (
-          a.albaranRelacionadoId === finalAlbaranId ||
-          (selectedTarea.origen === 'reparacion' && a.reparacionId === docId) ||
-          (selectedTarea.origen === 'instalacion' && a.instalacionId === docId) ||
-          (selectedTarea.origen === 'urgencia' && a.urgenciaId === docId)
-        )
-      );
-
-      let factId = existingFact?.id || '';
-      if (!factId) {
-        factId = await obtenerSiguienteNumeroAlbaran();
-        if (factId === finalAlbaranId) {
-          factId = `${finalAlbaranId}-F`;
-        }
-      }
-
-      const albaranFacturacion: Albaran = {
-        ...form,
-        id: factId,
-        titulo: form.titulo ? `Albarán para Facturar: ${form.titulo.replace(/^Albarán de (?:Trabajo|Revisión):\s*/i, '')}` : 'Albarán para Facturar',
-        tipoAlbaran: 'facturacion',
-        sinValorar: false,
-        facturado: existingFact?.facturado ?? false,
-        empresaId: abanfocId,
-        albaranRelacionadoId: finalAlbaranId,
-        items: form.items || [],
-        firmaCliente,
-        firmaTecnico,
-        fechaCreacion: existingFact?.fechaCreacion || fechaCreacionFinal
-      };
-
-      if (existingFact) {
-        await updateAlbaran(albaranFacturacion);
-      } else {
-        await addAlbaran(albaranFacturacion);
-      }
 
       setSendProgress(80);
-      const totalCalc = (albaranFacturacion.items || []).reduce((acc, it) => acc + (Number(it.subtotal) || 0), 0);
+      const totalCalc = (albaranUnificado.items || []).reduce((acc, it) => acc + (Number(it.subtotal) || 0), 0);
       const trimmedNota = notaTecnico.trim();
 
       if (selectedTarea.origen === 'reparacion') {
         const payload = {
           albaranId: finalAlbaranId,
           estado: estadoFinalTarea,
-          items: albaranFacturacion.items,
+          items: albaranUnificado.items,
           total: totalCalc,
           nota: trimmedNota,
           observaciones: trimmedNota
@@ -1381,7 +1326,7 @@ export default function PartesTrabajoOperaciones({
         const payload = {
           albaranId: finalAlbaranId,
           estado: estadoFinalTarea,
-          items: albaranFacturacion.items,
+          items: albaranUnificado.items,
           total: totalCalc,
           nota: trimmedNota,
           observaciones: trimmedNota
@@ -1399,7 +1344,7 @@ export default function PartesTrabajoOperaciones({
         const payload = {
           albaranId: finalAlbaranId,
           estado: estadoFinalTarea,
-          items: albaranFacturacion.items,
+          items: albaranUnificado.items,
           total: totalCalc,
           nota: trimmedNota,
           observaciones: trimmedNota
@@ -1417,7 +1362,7 @@ export default function PartesTrabajoOperaciones({
         const payload = {
           albaranId: finalAlbaranId,
           estado: estadoFinalTarea,
-          items: albaranFacturacion.items,
+          items: albaranUnificado.items,
           observaciones: trimmedNota
         };
 

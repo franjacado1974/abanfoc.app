@@ -26,14 +26,14 @@ import SistemaSenalizacion from './components/RevisionSistemas/SistemaSenalizaci
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Save, Layers, ChevronDown, ChevronUp, Plus, X, CheckCircle2, AlertTriangle, PenLine, RotateCcw, CheckCheck, Lock, MessageSquare, Unlock, Calendar, Wifi, WifiOff, RefreshCw } from 'lucide-react';
-import { addEquipoInstalado, addAlbaran, updateEquipoInstalado, updateParte as updateParteFirestore, updateCentro, subscribePartes, subscribeCentros, subscribeClientes, subscribeCentroSistemas, subscribeEquiposInstalados, getEquiposInstalados, subscribeArticulos, subscribeSistemasCategorias, generateNumeroMantenimiento, uploadFile, obtenerSiguienteNumeroAlbaran, resolverPrecioUnitarioContrato, obtenerCuotaFijaContrato, obtenerEmpresaAvanfoc, type Albaran, type ChecklistItem } from './firebase';
+import { addEquipoInstalado, addAlbaran, deleteAlbaran, updateEquipoInstalado, updateParte as updateParteFirestore, updateCentro, subscribePartes, subscribeCentros, subscribeClientes, subscribeCentroSistemas, subscribeEquiposInstalados, getEquiposInstalados, subscribeArticulos, subscribeSistemasCategorias, generateNumeroMantenimiento, uploadFile, obtenerSiguienteNumeroAlbaran, resolverPrecioUnitarioContrato, obtenerEmpresaAvanfoc, type Albaran, type ChecklistItem } from './firebase';
+import Albaranes from './Albaranes';
 import { subscribePlantillas, subscribeItemsDePlantilla, type ItemPlantilla } from './plantillas';
 import { getParteOfflineBundle, updateParteOfflineData, getPendingSyncItems, markSyncItemDone, markSyncItemFailed, addPendingSyncItem } from './offlineDB';
 import type { Centro, Parte, Cliente, CentroSistema, EquipoInstalado } from './Centros';
 import ConfirmationModal from './ConfirmationModal';
 import { getIconForSistema } from './Sistemas';
 import EquipoFormulario from './components/EquipoFormulario';
-import { obtenerUltimaFechaRevision } from './pdfGenerator';
 
 export function esFechaRevisionReciente(val: any, maxDias = 15): boolean {
     if (!val || typeof val !== 'string') return false;
@@ -1062,6 +1062,9 @@ export default function RevisionChecklist() {
     const [showEquiposFechaInvalidaModal, setShowEquiposFechaInvalidaModal] = useState(false);
     const [equiposFechaInvalidaCount, setEquiposFechaInvalidaCount] = useState(0);
     const [showPreguntaRetimbrarModal, setShowPreguntaRetimbrarModal] = useState(false);
+    const [showPreguntaExtraAlbaranModal, setShowPreguntaExtraAlbaranModal] = useState(false);
+    const [showEditorExtraAlbaranModal, setShowEditorExtraAlbaranModal] = useState(false);
+    const [embeddedAlbaranInitialForm, setEmbeddedAlbaranInitialForm] = useState<Partial<Albaran> | null>(null);
     const [seRetiranEquipos, setSeRetiranEquipos] = useState(false);
     const [showAvisoRetimbrarModal, setShowAvisoRetimbrarModal] = useState(false);
     const [showPreCierreModal, setShowPreCierreModal] = useState(false);
@@ -2035,8 +2038,135 @@ export default function RevisionChecklist() {
         }
     };
 
-    const handleFinalizarConFirmas = async () => {
-        if (!nombreClienteFirma.trim()) {
+    const resolverCentroActualizado = (): Centro | null => {
+        const centrosGuardados: Centro[] = (() => {
+            try { return JSON.parse(localStorage.getItem('firecheck_db_centros') || '[]'); } catch { return []; }
+        })();
+        const effectiveCentroId = centroId || parte?.centroId || centro?.id || (centro as any)?._docId || '';
+        return centrosGuardados.find((c: any) =>
+            (effectiveCentroId && (c._docId === effectiveCentroId || c.id === effectiveCentroId)) ||
+            (parte?.centroId && (c._docId === parte.centroId || c.id === parte.centroId)) ||
+            (centro?.id && (c.id === centro.id || c._docId === (centro as any)?._docId)) ||
+            ((parte as any)?.nombreCentro && c.nombre && c.nombre.trim().toLowerCase() === ((parte as any).nombreCentro || '').trim().toLowerCase()) ||
+            (centro?.nombre && c.nombre && c.nombre.trim().toLowerCase() === centro.nombre.trim().toLowerCase())
+        ) || centro || null;
+    };
+
+    const construirLineasAlbaranRevision = (targetCentro: Centro | null): { albaranItems: Albaran['items']; per: string } => {
+        const conteoPorSistema: Record<string, { cantidad: number, nombre: string, sistId: string, tipo?: string, familia?: string }> = {};
+        equiposInstalados.forEach(eq => {
+            const sistId = eq.sistemaId || 'sin-sistema';
+            if (!conteoPorSistema[sistId]) {
+                const sist = sistemasDelCentro.find(s => s.id === sistId);
+                conteoPorSistema[sistId] = {
+                    cantidad: 0,
+                    nombre: (sist as any)?.nombre || (sist as any)?.tipo || (sist as any)?.familia || eq.nombre || eq.clase || 'Equipos varios',
+                    sistId: sistId,
+                    tipo: (sist as any)?.tipo || '',
+                    familia: (sist as any)?.familia || ''
+                };
+            }
+            conteoPorSistema[sistId].cantidad += 1;
+        });
+
+        // Ajuste exclusivo para RED DE ROCIADORES Y PUESTO DE CONTROL:
+        // Sumar los equipos de las tablas de inventario en lugar de los equipos en sí
+        sistemasDelCentro.forEach(sist => {
+            if (esSistemaRedRociadoresPuestoControl(sist)) {
+                const equiposSist = equiposInstalados.filter(eq => eq.sistemaId === sist.id);
+                if (equiposSist.length > 0) {
+                    const itemsSist = checklistItemsPorSistema[sist.id] || getItemsToUse(sist.id) || [];
+                    const recuentoInventario = contarEquiposPuestosControl(equiposSist, itemsSist);
+                    if (recuentoInventario > 0) {
+                        if (!conteoPorSistema[sist.id]) {
+                            conteoPorSistema[sist.id] = {
+                                cantidad: recuentoInventario,
+                                nombre: 'Red de rociadores y puestos de control',
+                                sistId: sist.id,
+                                tipo: sist.tipo || '',
+                                familia: sist.familia || ''
+                            };
+                        } else {
+                            conteoPorSistema[sist.id].cantidad = recuentoInventario;
+                            conteoPorSistema[sist.id].nombre = 'Red de rociadores y puestos de control';
+                            conteoPorSistema[sist.id].sistId = sist.id;
+                            conteoPorSistema[sist.id].tipo = sist.tipo || '';
+                            conteoPorSistema[sist.id].familia = sist.familia || '';
+                        }
+                    }
+                }
+            }
+        });
+
+        const per = parte?.periodicidad || 'Revisión';
+        const conceptoStr = per.toLowerCase().includes('revisión') || per.toLowerCase().includes('revision') ? per : `Revisión ${per}`;
+        const tipoModalidad = (targetCentro as any)?.tipoModalidadContrato || 'cuota_fija';
+        // Compatibilidad y soporte preciosSistemasContrato
+        const _preciosSistemasContrato = (targetCentro as any)?.preciosSistemasContrato || {};
+        void _preciosSistemasContrato;
+        let albaranItems: Albaran['items'] = [];
+
+        if (tipoModalidad === 'por_sistema') {
+            albaranItems = Object.entries(conteoPorSistema).map(([sistId, sys]) => {
+                const desc = (sys.nombre || '').trim();
+                const isRociador = esSistemaRedRociadoresPuestoControl({ nombre: desc });
+                let formattedDesc = isRociador
+                    ? 'Red de rociadores y puestos de control'
+                    : (desc ? desc.charAt(0).toUpperCase() + desc.slice(1).toLowerCase() : '');
+                formattedDesc = formattedDesc.replace(/\brf\b/gi, 'RF');
+
+                const precioUnitario = resolverPrecioUnitarioContrato(targetCentro, {
+                    periodicidad: per,
+                    sistId: sistId !== 'sin-sistema' ? sistId : '',
+                    desc: formattedDesc,
+                    nombre: sys.nombre,
+                    tipo: sys.tipo,
+                    familia: sys.familia
+                });
+
+                const subtotal = Math.round(sys.cantidad * precioUnitario * 100) / 100;
+
+                return {
+                    cantidad: sys.cantidad,
+                    concepto: conceptoStr,
+                    descripcion: formattedDesc,
+                    precioUnidad: precioUnitario,
+                    subtotal: subtotal
+                };
+            });
+        } else {
+            // Modalidad Cuota Fija: mostrar únicamente los sistemas/equipos revisados sin líneas de cuota
+            albaranItems = Object.values(conteoPorSistema)
+                .filter(sys => {
+                    const d = (sys.nombre || '').toLowerCase();
+                    return !d.includes('cuota') && !d.includes('revisión sistemas') && !d.includes('revision sistemas');
+                })
+                .map(sys => {
+                    const desc = (sys.nombre || '').trim();
+                    const isRociador = esSistemaRedRociadoresPuestoControl({ nombre: desc });
+                    let formattedDesc = isRociador
+                        ? 'Red de rociadores y puestos de control'
+                        : (desc ? desc.charAt(0).toUpperCase() + desc.slice(1).toLowerCase() : '');
+                    formattedDesc = formattedDesc.replace(/\brf\b/gi, 'RF');
+                    return {
+                        cantidad: sys.cantidad,
+                        concepto: conceptoStr,
+                        descripcion: formattedDesc,
+                        precioUnidad: 0,
+                        subtotal: 0
+                    };
+                });
+        }
+
+        return { albaranItems, per };
+    };
+
+    const handleFinalizarConFirmas = async (albaranDesdeEditor?: Albaran) => {
+        const clienteNombreFallback = clientes.find(c => c.id === (centro?.clienteId || parte?.clienteId))?.nombre || 'Cliente';
+        const nombreFirmanteFinal = albaranDesdeEditor
+            ? ((albaranDesdeEditor.nombreFirmante || '').trim() || clienteNombreFallback)
+            : nombreClienteFirma.trim();
+        if (!nombreFirmanteFinal) {
             alert('Por favor, introduce el nombre del cliente.');
             return;
         }
@@ -2049,175 +2179,33 @@ export default function RevisionChecklist() {
         setSendCompleted(false);
 
         try {
-            const isClienteBlank = !firmaClienteOk || isCanvasBlank(canvasClienteRef.current);
-            const isTecnicoBlank = !firmaTecnicoOk || isCanvasBlank(canvasTecnicoRef.current);
-            const rawFirmaCliente = canvasClienteRef.current?.toDataURL('image/png') || '';
-            const rawFirmaTecnico = canvasTecnicoRef.current?.toDataURL('image/png') || '';
-            const firmaCliente = isClienteBlank ? '' : rawFirmaCliente;
-            const firmaTecnico = isTecnicoBlank ? '' : rawFirmaTecnico;
+            let firmaCliente = '';
+            let firmaTecnico = '';
+            if (albaranDesdeEditor) {
+                firmaCliente = albaranDesdeEditor.firmaCliente || '';
+                firmaTecnico = albaranDesdeEditor.firmaTecnico || '';
+            } else {
+                const isClienteBlank = !firmaClienteOk || isCanvasBlank(canvasClienteRef.current);
+                const isTecnicoBlank = !firmaTecnicoOk || isCanvasBlank(canvasTecnicoRef.current);
+                const rawFirmaCliente = canvasClienteRef.current?.toDataURL('image/png') || '';
+                const rawFirmaTecnico = canvasTecnicoRef.current?.toDataURL('image/png') || '';
+                firmaCliente = isClienteBlank ? '' : rawFirmaCliente;
+                firmaTecnico = isTecnicoBlank ? '' : rawFirmaTecnico;
+            }
 
             setSendProgress(35);
 
-            // 1. Generar ID correlativo único de Albarán consultando Firestore (sin colisiones)
-            const nextId = await obtenerSiguienteNumeroAlbaran();
+            // 1. Reutilizar ID único si el parte ya tenía uno o generar ID correlativo único en Firestore
+            const nextId = (albaranDesdeEditor?.id || (parte as any)?.albaranId || await obtenerSiguienteNumeroAlbaran()).trim();
 
-            const numMantenimiento = parte?.numeroMantenimiento || await generateNumeroMantenimiento();
+            const numMantenimiento = albaranDesdeEditor?.numeroMantenimiento || parte?.numeroMantenimiento || await generateNumeroMantenimiento();
 
             // Recuperar el centro más reciente de localStorage o memoria para asegurar datos de contrato frescos
-            const centrosGuardados: Centro[] = (() => {
-                try { return JSON.parse(localStorage.getItem('firecheck_db_centros') || '[]'); } catch { return []; }
-            })();
-            const effectiveCentroId = centroId || parte?.centroId || centro?.id || (centro as any)?._docId || '';
-            const targetCentro: Centro | null = centrosGuardados.find((c: any) => 
-                (effectiveCentroId && (c._docId === effectiveCentroId || c.id === effectiveCentroId)) ||
-                (parte?.centroId && (c._docId === parte.centroId || c.id === parte.centroId)) ||
-                (centro?.id && (c.id === centro.id || c._docId === (centro as any)?._docId)) ||
-                ((parte as any)?.nombreCentro && c.nombre && c.nombre.trim().toLowerCase() === ((parte as any).nombreCentro || '').trim().toLowerCase()) ||
-                (centro?.nombre && c.nombre && c.nombre.trim().toLowerCase() === centro.nombre.trim().toLowerCase())
-            ) || centro;
+            const targetCentro: Centro | null = resolverCentroActualizado();
+            const { albaranItems: albaranItemsBase, per } = construirLineasAlbaranRevision(targetCentro);
+            const albaranItems = albaranDesdeEditor?.items ? albaranDesdeEditor.items : albaranItemsBase;
 
-            // Generar items para el albarán basado en los equipos de este centro
-            const conteoPorSistema: Record<string, { cantidad: number, nombre: string, sistId: string, tipo?: string, familia?: string }> = {};
-            equiposInstalados.forEach(eq => {
-                const sistId = eq.sistemaId || 'sin-sistema';
-                if (!conteoPorSistema[sistId]) {
-                    const sist = sistemasDelCentro.find(s => s.id === sistId);
-                    conteoPorSistema[sistId] = {
-                        cantidad: 0,
-                        nombre: (sist as any)?.nombre || (sist as any)?.tipo || (sist as any)?.familia || eq.nombre || eq.clase || 'Equipos varios',
-                        sistId: sistId,
-                        tipo: (sist as any)?.tipo || '',
-                        familia: (sist as any)?.familia || ''
-                    };
-                }
-                conteoPorSistema[sistId].cantidad += 1;
-            });
-
-            // Ajuste exclusivo para RED DE ROCIADORES Y PUESTO DE CONTROL:
-            // Sumar los equipos de las tablas de inventario en lugar de los equipos en sí
-            sistemasDelCentro.forEach(sist => {
-                if (esSistemaRedRociadoresPuestoControl(sist)) {
-                    const equiposSist = equiposInstalados.filter(eq => eq.sistemaId === sist.id);
-                    if (equiposSist.length > 0) {
-                        const itemsSist = checklistItemsPorSistema[sist.id] || getItemsToUse(sist.id) || [];
-                        const recuentoInventario = contarEquiposPuestosControl(equiposSist, itemsSist);
-                        if (recuentoInventario > 0) {
-                            if (!conteoPorSistema[sist.id]) {
-                                conteoPorSistema[sist.id] = {
-                                    cantidad: recuentoInventario,
-                                    nombre: 'Red de rociadores y puestos de control',
-                                    sistId: sist.id,
-                                    tipo: sist.tipo || '',
-                                    familia: sist.familia || ''
-                                };
-                            } else {
-                                conteoPorSistema[sist.id].cantidad = recuentoInventario;
-                                conteoPorSistema[sist.id].nombre = 'Red de rociadores y puestos de control';
-                                conteoPorSistema[sist.id].sistId = sist.id;
-                                conteoPorSistema[sist.id].tipo = sist.tipo || '';
-                                conteoPorSistema[sist.id].familia = sist.familia || '';
-                            }
-                        }
-                    }
-                }
-            });
-
-            const per = parte?.periodicidad || 'Revisión';
-            const conceptoStr = per.toLowerCase().includes('revisión') || per.toLowerCase().includes('revision') ? per : `Revisión ${per}`;
-
-            const tipoModalidad = (targetCentro as any)?.tipoModalidadContrato || 'cuota_fija';
-            // Compatibilidad y soporte preciosSistemasContrato
-            const _preciosSistemasContrato = (targetCentro as any)?.preciosSistemasContrato || {};
-            void _preciosSistemasContrato;
-            let albaranItems: any[] = [];
-
-            if (tipoModalidad === 'por_sistema') {
-                albaranItems = Object.entries(conteoPorSistema).map(([sistId, sys]) => {
-                    const desc = (sys.nombre || '').trim();
-                    const isRociador = esSistemaRedRociadoresPuestoControl({ nombre: desc });
-                    let formattedDesc = isRociador
-                        ? 'Red de rociadores y puestos de control'
-                        : (desc ? desc.charAt(0).toUpperCase() + desc.slice(1).toLowerCase() : '');
-                    formattedDesc = formattedDesc.replace(/\brf\b/gi, 'RF');
-
-                    const precioUnitario = resolverPrecioUnitarioContrato(targetCentro, {
-                        periodicidad: per,
-                        sistId: sistId !== 'sin-sistema' ? sistId : '',
-                        desc: formattedDesc,
-                        nombre: sys.nombre,
-                        tipo: sys.tipo,
-                        familia: sys.familia
-                    });
-
-                    const subtotal = Math.round(sys.cantidad * precioUnitario * 100) / 100;
-
-                    return {
-                        cantidad: sys.cantidad,
-                        concepto: conceptoStr,
-                        descripcion: formattedDesc,
-                        precioUnidad: precioUnitario,
-                        subtotal: subtotal
-                    };
-                });
-            } else {
-                // Modalidad Cuota Fija
-                const cuotaFijaRevision = obtenerCuotaFijaContrato(targetCentro, per);
-                const perL = (per || 'trimestral').toLowerCase().trim();
-                const tipoPer = perL.includes('anual') ? 'anual' : perL.includes('semestral') ? 'semestral' : perL.includes('mensual') ? 'mensual' : 'trimestral';
-                const descCuotaOficial = `Cuota ${tipoPer} revisión sistemas contra incendios`;
-
-                // Filtrar de lineasSistemas cualquier línea que ya sea una cuota o revisión general para evitar duplicados
-                const lineasSistemas = Object.values(conteoPorSistema)
-                    .filter(sys => {
-                        const d = (sys.nombre || '').toLowerCase();
-                        return !d.includes('cuota') && !d.includes('revisión sistemas') && !d.includes('revision sistemas');
-                    })
-                    .map(sys => {
-                        const desc = (sys.nombre || '').trim();
-                        const isRociador = esSistemaRedRociadoresPuestoControl({ nombre: desc });
-                        let formattedDesc = isRociador
-                            ? 'Red de rociadores y puestos de control'
-                            : (desc ? desc.charAt(0).toUpperCase() + desc.slice(1).toLowerCase() : '');
-                        formattedDesc = formattedDesc.replace(/\brf\b/gi, 'RF');
-                        return {
-                            cantidad: sys.cantidad,
-                            concepto: conceptoStr,
-                            descripcion: formattedDesc,
-                            precioUnidad: 0,
-                            subtotal: 0
-                        };
-                    });
-
-                if (cuotaFijaRevision > 0) {
-                    albaranItems = [
-                        {
-                            cantidad: 1,
-                            concepto: conceptoStr,
-                            descripcion: descCuotaOficial,
-                            precioUnidad: cuotaFijaRevision,
-                            subtotal: cuotaFijaRevision
-                        },
-                        ...lineasSistemas
-                    ];
-                } else {
-                    albaranItems = [
-                        {
-                            cantidad: 1,
-                            concepto: conceptoStr,
-                            descripcion: descCuotaOficial,
-                            precioUnidad: 0,
-                            subtotal: 0
-                        },
-                        ...lineasSistemas
-                    ];
-                }
-            }
-
-            const { fechaDate: revFechaDate } = obtenerUltimaFechaRevision(equiposInstalados);
-            const now = new Date();
-            const fechaRevisionFinalISO = revFechaDate
-                ? new Date(revFechaDate.getFullYear(), revFechaDate.getMonth(), revFechaDate.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()).toISOString()
-                : now.toISOString();
+            const fechaRevisionFinalISO = new Date().toISOString();
 
             // Identificar empresa mantenedora colaboradora vs Abanfoc
             let empresasList: any[] = (() => {
@@ -2239,68 +2227,27 @@ export default function RevisionChecklist() {
             const abanfocId = abanfocEmp ? ((abanfocEmp as any)._docId || abanfocEmp.id) : (empresasList[0]?.id || '');
             const empresaMantenedoraId = targetCentro?.empresaId || parte?.empresaId || abanfocId;
 
-            // 1. Albarán de Revisión (para el menú Albarán de Revisión, sin valorar, con logo de la mantenedora escogida)
-            const albaranItemsSinValorar = albaranItems.map(it => ({
-                ...it,
-                precioUnidad: 0,
-                descuento: 0,
-                subtotal: 0
-            }));
-
-            const albaranRevision: Albaran = {
+            // Albarán único unificado con la empresa mantenedora elegida en centro/parte (o editado en formulario completo)
+            const albaranUnificado: Albaran = {
+                ...(albaranDesdeEditor || {}),
                 id: nextId,
-                titulo: parte?.periodicidad ? `Albarán de Revisión: ${parte.periodicidad}` : 'Albarán de Revisión',
-                periodicidad: per,
+                titulo: albaranDesdeEditor?.titulo || (parte?.periodicidad ? `Revisión ${parte.periodicidad}` : 'Revisión'),
+                periodicidad: albaranDesdeEditor?.periodicidad || per,
                 tipoAlbaran: 'revision',
-                sinValorar: true,
-                centroId: targetCentro?._docId || targetCentro?.id || parte?.centroId || '',
-                clienteId: targetCentro?.clienteId || parte?.clienteId || '',
-                empresaId: empresaMantenedoraId, // Logo de la empresa mantenedora elegida en centro/parte
-                parteId: parteId,
-                tecnicoId: parte?.tecnicoId || '',
-                numeroMantenimiento: numMantenimiento,
-                numeroPedido: (parte as any)?.numeroPedido || '',
-                fechaCreacion: fechaRevisionFinalISO,
-                facturado: true, // No aparece en facturas pendientes (es de revisión sin valorar)
-                items: albaranItemsSinValorar,
-                firmaCliente,
-                firmaTecnico,
-                nombreFirmante: nombreClienteFirma
-            };
-
-            // 2. Albarán para Facturar (con logo de Avanfoc y valoración económica del contrato)
-            let nextIdFacturacion = await obtenerSiguienteNumeroAlbaran();
-            if (nextIdFacturacion === nextId) {
-                const match = nextId.match(/^(ALB\.\d{2})(\d+)$/);
-                if (match) {
-                    const prefix = match[1];
-                    const seq = parseInt(match[2], 10) + 1;
-                    nextIdFacturacion = `${prefix}${String(seq).padStart(match[2].length, '0')}`;
-                } else {
-                    nextIdFacturacion = `${nextId}-F`;
-                }
-            }
-
-            const albaranFacturacion: Albaran = {
-                id: nextIdFacturacion,
-                titulo: parte?.periodicidad ? `Albarán para Facturar: Revisión ${parte.periodicidad}` : 'Albarán para Facturar: Revisión',
-                periodicidad: per,
-                tipoAlbaran: 'facturacion',
                 sinValorar: false,
-                centroId: targetCentro?._docId || targetCentro?.id || parte?.centroId || '',
-                clienteId: targetCentro?.clienteId || parte?.clienteId || '',
-                empresaId: abanfocId, // Siempre logotipo y datos de AVANFOC
+                centroId: albaranDesdeEditor?.centroId || targetCentro?._docId || targetCentro?.id || parte?.centroId || '',
+                clienteId: albaranDesdeEditor?.clienteId || targetCentro?.clienteId || parte?.clienteId || '',
+                empresaId: albaranDesdeEditor?.empresaId || empresaMantenedoraId,
                 parteId: parteId,
-                albaranRelacionadoId: nextId,
-                tecnicoId: parte?.tecnicoId || '',
+                tecnicoId: albaranDesdeEditor?.tecnicoId || parte?.tecnicoId || '',
                 numeroMantenimiento: numMantenimiento,
-                numeroPedido: (parte as any)?.numeroPedido || '',
+                numeroPedido: albaranDesdeEditor?.numeroPedido ?? ((parte as any)?.numeroPedido || ''),
                 fechaCreacion: fechaRevisionFinalISO,
-                facturado: false, // Listo para facturación en Facturas
-                items: albaranItems, // Valorado con las tarifas del contrato
+                facturado: albaranDesdeEditor?.facturado ?? false,
+                items: albaranItems,
                 firmaCliente,
                 firmaTecnico,
-                nombreFirmante: nombreClienteFirma
+                nombreFirmante: nombreFirmanteFinal
             };
 
             setSendProgress(60);
@@ -2332,18 +2279,35 @@ export default function RevisionChecklist() {
 
             setSendProgress(80);
 
-            // Guardar Albarán de Revisión (sin valorar, se envía al correo) y Albarán para Facturar (valorado con logo ABANFOC, solo en lista)
-            await addAlbaran(albaranRevision);
-            await addAlbaran(albaranFacturacion);
+            // Eliminar cualquier rastro de albaranes previos del mismo parteId para garantizar 1 solo albarán idéntico en lista y correo
+            try {
+                const { db } = await import('./firebase');
+                const { collection, getDocs, query, where } = await import('firebase/firestore');
+                const prevSnap = await getDocs(query(collection(db, 'albaranes'), where('parteId', '==', parteId)));
+                for (const d of prevSnap.docs) {
+                    if (d.id !== albaranUnificado.id) {
+                        await deleteAlbaran(d.id);
+                    }
+                }
+                const storedAlbs = JSON.parse(localStorage.getItem('firecheck_db_albaranes') || '[]');
+                const cleanedAlbs = storedAlbs.filter((a: any) => a.parteId !== parteId || a.id === albaranUnificado.id);
+                localStorage.setItem('firecheck_db_albaranes', JSON.stringify(cleanedAlbs));
+            } catch (cleanErr) {
+                console.warn('Advertencia limpiando albaranes previos del parte:', cleanErr);
+            }
+
+            // Guardar Albarán único unificado (con logo de la empresa mantenedora elegida y envío de resumen al correo)
+            const savedAlbaranFinal = await addAlbaran(albaranUnificado);
             
             // Cambiar estado a Finalizado y guardar firmas en el parte
             const docId = (parte as any)?._docId || parteId;
             await updateParteFirestore(docId, { 
                 estado: 'Finalizado', 
                 numeroMantenimiento: numMantenimiento,
+                albaranId: savedAlbaranFinal.id || albaranUnificado.id,
                 firmaCliente,
                 firmaTecnico,
-                nombreFirmante: nombreClienteFirma,
+                nombreFirmante: nombreFirmanteFinal,
                 equiposRetirados: seRetiranEquipos
             } as any);
 
@@ -2351,11 +2315,12 @@ export default function RevisionChecklist() {
             updateParte({ 
                 estado: 'Finalizado', 
                 numeroMantenimiento: numMantenimiento,
+                albaranId: savedAlbaranFinal.id || albaranUnificado.id,
                 firmaCliente,
                 firmaTecnico,
-                nombreFirmante: nombreClienteFirma,
+                nombreFirmante: nombreFirmanteFinal,
                 equiposRetirados: seRetiranEquipos
-            });
+            } as any);
 
             setSendProgress(100);
             setSendCompleted(true);
@@ -2856,9 +2821,12 @@ export default function RevisionChecklist() {
                 <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
                     <button
                         onClick={() => navigate(-1)}
-                        className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors px-2 sm:px-2.5 py-1.5 rounded-xl hover:bg-slate-100 shrink-0"
+                        className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors px-2 py-1 rounded-xl hover:bg-slate-100 shrink-0 cursor-pointer"
                     >
-                        <ArrowLeft className="w-4 h-4" /> Volver
+                        <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs">
+                            <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
+                        </span>
+                        <span>Atrás</span>
                     </button>
 
                     <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 min-w-0">
@@ -3756,7 +3724,7 @@ export default function RevisionChecklist() {
                                     setSeRetiranEquipos(true);
                                     setShowAvisoRetimbrarModal(true);
                                     setShowPreguntaRetimbrarModal(false);
-                                    handleConfirmarPreCierre();
+                                    setShowPreguntaExtraAlbaranModal(true);
                                 }}
                                 className="w-full px-4 py-3 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors shadow-sm"
                             >
@@ -3767,7 +3735,7 @@ export default function RevisionChecklist() {
                                     setSeRetiranEquipos(false);
                                     setShowAvisoRetimbrarModal(false);
                                     setShowPreguntaRetimbrarModal(false);
-                                    handleConfirmarPreCierre();
+                                    setShowPreguntaExtraAlbaranModal(true);
                                 }}
                                 className="w-full px-4 py-3 rounded-xl font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
                             >
@@ -3775,6 +3743,88 @@ export default function RevisionChecklist() {
                             </button>
                         </div>
                     </div>
+                </div>
+            )}
+
+            {/* MODAL PREGUNTA AÑADIR EXTRA AL ALBARÁN */}
+            {showPreguntaExtraAlbaranModal && (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-[200]">
+                    <div className="bg-white rounded-3xl w-full max-w-sm shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200 overflow-hidden">
+                        <div className="px-6 py-5 bg-emerald-50 border-b border-emerald-100 text-center">
+                            <div className="w-14 h-14 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                                <Plus className="w-7 h-7 text-emerald-600" />
+                            </div>
+                            <h2 className="text-lg font-bold text-emerald-950">Has finalizado la revisión, ¿quieres añadir algo extra al albarán?</h2>
+                            <p className="text-sm text-emerald-700 mt-1">Si pulsas Sí podrás revisar las líneas de la revisión y añadir artículos o trabajos extra antes de firmar.</p>
+                        </div>
+                        <div className="p-6 flex flex-col gap-3">
+                            <button
+                                onClick={async () => {
+                                    const targetCentro = resolverCentroActualizado();
+                                    const { albaranItems, per } = construirLineasAlbaranRevision(targetCentro);
+                                    const nextId = ((parte as any)?.albaranId || await obtenerSiguienteNumeroAlbaran()).trim();
+                                    const numMant = parte?.numeroMantenimiento || await generateNumeroMantenimiento();
+                                    let empresasList: any[] = (() => {
+                                        try { return JSON.parse(localStorage.getItem('firecheck_db_empresas') || localStorage.getItem('firecheck_db_empresa') || '[]'); } catch { return []; }
+                                    })();
+                                    const abanfocEmp = obtenerEmpresaAvanfoc(empresasList);
+                                    const abanfocId = abanfocEmp ? ((abanfocEmp as any)._docId || abanfocEmp.id) : (empresasList[0]?.id || '');
+                                    const empresaMantenedoraId = targetCentro?.empresaId || parte?.empresaId || abanfocId;
+
+                                    setEmbeddedAlbaranInitialForm({
+                                        id: nextId,
+                                        titulo: parte?.periodicidad ? `Revisión ${parte.periodicidad}` : 'Revisión',
+                                        periodicidad: per,
+                                        tipoAlbaran: 'revision',
+                                        sinValorar: false,
+                                        centroId: targetCentro?._docId || targetCentro?.id || parte?.centroId || '',
+                                        clienteId: targetCentro?.clienteId || parte?.clienteId || '',
+                                        empresaId: empresaMantenedoraId,
+                                        parteId: parteId,
+                                        tecnicoId: parte?.tecnicoId || '',
+                                        numeroMantenimiento: numMant,
+                                        numeroPedido: (parte as any)?.numeroPedido || '',
+                                        fechaCreacion: new Date().toISOString(),
+                                        facturado: false,
+                                        nombreFirmante: clientes.find(c => c.id === (targetCentro?.clienteId || parte?.clienteId))?.nombre || '',
+                                        items: albaranItems.length > 0 ? albaranItems : [{ cantidad: 1, concepto: '', descripcion: '', precioUnidad: 0, descuento: 0, subtotal: 0 }]
+                                    });
+                                    setShowPreguntaExtraAlbaranModal(false);
+                                    setShowEditorExtraAlbaranModal(true);
+                                }}
+                                className="w-full px-4 py-3 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
+                            >
+                                Sí
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setEmbeddedAlbaranInitialForm(null);
+                                    setShowPreguntaExtraAlbaranModal(false);
+                                    handleConfirmarPreCierre();
+                                }}
+                                className="w-full px-4 py-3 rounded-xl font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                            >
+                                No
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* MODAL FORMULARIO COMPLETO DE ALBARÁN CON FIRMA DEFINITIVA */}
+            {showEditorExtraAlbaranModal && embeddedAlbaranInitialForm && (
+                <div className="fixed inset-0 bg-zinc-50 z-[205] overflow-y-auto animate-in fade-in duration-150">
+                    <Albaranes
+                        embeddedInitialForm={embeddedAlbaranInitialForm}
+                        onEmbeddedCancel={() => {
+                            setShowEditorExtraAlbaranModal(false);
+                            setEmbeddedAlbaranInitialForm(null);
+                        }}
+                        onEmbeddedSubmitFinal={async (albaranCompletado) => {
+                            setShowEditorExtraAlbaranModal(false);
+                            await handleFinalizarConFirmas(albaranCompletado);
+                        }}
+                    />
                 </div>
             )}
 
@@ -3924,7 +3974,7 @@ export default function RevisionChecklist() {
                             </button>
                             <button
                                 type="button"
-                                onClick={handleFinalizarConFirmas}
+                                onClick={() => handleFinalizarConFirmas()}
                                 disabled={!firmaClienteOk || !firmaTecnicoOk || !nombreClienteFirma.trim()}
                                 className="flex-1 px-4 py-3 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-sm"
                             >

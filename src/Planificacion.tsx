@@ -70,6 +70,7 @@ export default function Planificacion() {
 
   // Determinar qué tipo de revisión tiene un centro en un mes dado
   const getCentroRevisionInfo = (centro: any, mesNombre: string): { tieneRevision: boolean; tipo: string } | null => {
+    if (centro?.planificacionActiva === false) return null;
     const periodicidad = centro.periodicidad || [];
     const mesesRevision = centro.mesesRevision || [];
     const mesRef = mesesRevision[0] || '';

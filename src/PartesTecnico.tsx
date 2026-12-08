@@ -775,6 +775,9 @@ export default function PartesTecnico({ loggedUser, onBack }: PartesTecnicoProps
         console.error('Error actualizando estado del parte:', err);
       }
     }
+    try {
+      sessionStorage.setItem('tecnico_return_view', 'partes');
+    } catch { /* ignore */ }
     navigate('/revision-checklist', {
       state: { centroId: parte.centroId, parteId: parte.id }
     });

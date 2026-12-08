@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, FileDigit, Download, Search, CheckCircle2, Circle, Clock, Trash2, Plus, Building2, MapPin, Save, Trash, Edit, Copy, Maximize2, X, Signature, ArrowUp, ArrowDown, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Wand2, Calendar } from 'lucide-react';
-import { addAlbaran, updateAlbaran, deleteAlbaran, subscribeAlbaranes, subscribeEmpresas, subscribeTecnicos, subscribeCentros, subscribeClientes, subscribeTrabajos, db, resolverPrecioUnitarioContrato, obtenerCuotaFijaContrato, obtenerEmpresaAvanfoc, type Albaran, type Cliente, type Centro, type Equipo, type Tecnico, type Empresa, type TrabajoConfig, updateParte, updateReparacion, updateInstalacion, updateUrgencia, obtenerSiguienteNumeroAlbaran, extraerSufijoSecuencia, obtenerEmpresaPorDefecto } from './firebase';
+import { ArrowLeft, FileDigit, Download, Eye, Search, CheckCircle2, Circle, Clock, Trash2, Plus, Building2, MapPin, Save, Trash, Edit, Copy, Maximize2, X, Signature, ArrowUp, ArrowDown, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Wand2, Calendar } from 'lucide-react';
+import { addAlbaran, updateAlbaran, deleteAlbaran, subscribeAlbaranes, subscribeEmpresas, subscribeTecnicos, subscribeCentros, subscribeClientes, subscribeTrabajos, db, resolverPrecioUnitarioContrato, obtenerEmpresaAvanfoc, type Albaran, type Cliente, type Centro, type Equipo, type Tecnico, type Empresa, type TrabajoConfig, updateParte, updateReparacion, updateInstalacion, updateUrgencia, obtenerSiguienteNumeroAlbaran, extraerSufijoSecuencia, obtenerEmpresaPorDefecto } from './firebase';
 import { doc, getDoc } from 'firebase/firestore';
-import { generarAlbaranPDF } from './pdfGenerator';
+import { generarAlbaranPDF, generarAlbaranPDFView } from './pdfGenerator';
 import ConfirmationModal from './ConfirmationModal';
 
 const formatMoneda = (valor: any) => {
@@ -47,19 +47,24 @@ const getFormattedDate = (isoString: string | undefined): string => {
 
 interface AlbaranesProps {
   isTecnicoMode?: boolean;
-  tipoAlbaranFiltro?: 'revision' | 'trabajo' | 'facturacion';
+  tipoAlbaranFiltro?: 'todos' | 'revision' | 'trabajo' | 'facturacion';
+  embeddedInitialForm?: Partial<Albaran> | null;
+  onEmbeddedSubmitFinal?: (formActualizado: Albaran) => Promise<void> | void;
+  onEmbeddedCancel?: () => void;
 }
 
-export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: AlbaranesProps) {
+export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro, embeddedInitialForm, onEmbeddedSubmitFinal, onEmbeddedCancel }: AlbaranesProps) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const modoActivo: 'revision' | 'trabajo' | 'facturacion' = useMemo(() => {
+  const modoActivo: 'todos' | 'revision' | 'trabajo' | 'facturacion' = useMemo(() => {
     if (tipoAlbaranFiltro) return tipoAlbaranFiltro;
     if (location.pathname.includes('revision')) return 'revision';
     if (location.pathname.includes('trabajo')) return 'trabajo';
-    return 'facturacion';
+    return 'todos';
   }, [tipoAlbaranFiltro, location.pathname]);
+
+  const [filtroTipoTrabajo, setFiltroTipoTrabajo] = useState<'todos' | 'revision' | 'instalacion' | 'reparacion' | 'aviso' | 'otro'>('todos');
 
   const esDeRevision = (alb: Albaran): boolean => {
     const tit = (alb.titulo || '').toLowerCase();
@@ -110,6 +115,26 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
     );
   };
 
+  const obtenerTipoTrabajoAlbaran = (alb: Albaran): { key: 'revision' | 'instalacion' | 'reparacion' | 'aviso' | 'otro'; label: string; badgeClass: string } => {
+    const tit = (alb.titulo || '').toLowerCase();
+    if (alb.urgenciaId || tit.includes('urgenci') || tit.includes('aviso') || tit.includes('averí') || tit.includes('averi')) {
+      return { key: 'aviso', label: 'Aviso / Urgencia', badgeClass: 'bg-red-50 text-red-700 border-red-200' };
+    }
+    if (alb.instalacionId || tit.includes('instalaci') || tit.includes('obra')) {
+      return { key: 'instalacion', label: 'Instalación', badgeClass: 'bg-purple-50 text-purple-700 border-purple-200' };
+    }
+    if (alb.reparacionId || tit.includes('reparaci')) {
+      return { key: 'reparacion', label: 'Reparación', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' };
+    }
+    if (esDeRevision(alb)) {
+      return { key: 'revision', label: 'Revisión', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+    }
+    if (esDeOperaciones(alb)) {
+      return { key: 'otro', label: 'Trabajo', badgeClass: 'bg-sky-50 text-sky-700 border-sky-200' };
+    }
+    return { key: 'otro', label: 'Otro trabajo', badgeClass: 'bg-zinc-100 text-zinc-700 border-zinc-200' };
+  };
+
   // Obtener rol del usuario logueado
   const loggedUser = useMemo(() => {
     try {
@@ -129,7 +154,7 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
   const [trabajosConfig, setTrabajosConfig] = useState<TrabajoConfig[]>(() => { try { return JSON.parse(localStorage.getItem('firecheck_db_trabajos') || '[]'); } catch { return []; } });
   const [searchTerm, setSearchTerm] = useState('');
   const [showOnlyPending, setShowOnlyPending] = useState(false);
-  const [view, setView] = useState<'list' | 'form'>('list');
+  const [view, setView] = useState<'list' | 'form'>(embeddedInitialForm ? 'form' : 'list');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingDescriptionIndex, setEditingDescriptionIndex] = useState<number | null>(null);
   const [editingLineIndex, setEditingLineIndex] = useState<number | null>(null);
@@ -193,9 +218,102 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
   const [sendCompleted, setSendCompleted] = useState(false);
   const [limiteAlbaranes, setLimiteAlbaranes] = useState<number | 'todos'>(10);
   const [accionesModalItem, setAccionesModalItem] = useState<Albaran | null>(null);
+  const [previewPdfModal, setPreviewPdfModal] = useState<{ albaran: Albaran; url: string } | null>(null);
+  const [loadingPreviewPdf, setLoadingPreviewPdf] = useState(false);
 
-  const pendingCount = useMemo(() => 
-    albaranes.filter(alb => {
+  const albaranesUnificados = useMemo(() => {
+    if (modoActivo !== 'todos') return albaranes;
+    const noFactIds = new Set(albaranes.filter(a => a.tipoAlbaran !== 'facturacion').map(a => a.id));
+    const parteIdsNoFact = new Set(albaranes.filter(a => a.tipoAlbaran !== 'facturacion' && a.parteId).map(a => a.parteId));
+    const repIdsNoFact = new Set(albaranes.filter(a => a.tipoAlbaran !== 'facturacion' && a.reparacionId).map(a => a.reparacionId));
+    const instIdsNoFact = new Set(albaranes.filter(a => a.tipoAlbaran !== 'facturacion' && a.instalacionId).map(a => a.instalacionId));
+    const urgIdsNoFact = new Set(albaranes.filter(a => a.tipoAlbaran !== 'facturacion' && a.urgenciaId).map(a => a.urgenciaId));
+
+    const sinParesFact = albaranes.filter(alb => {
+      if (alb.tipoAlbaran === 'facturacion') {
+        if (alb.albaranRelacionadoId && noFactIds.has(alb.albaranRelacionadoId)) return false;
+        if (alb.parteId && parteIdsNoFact.has(alb.parteId)) return false;
+        if (alb.reparacionId && repIdsNoFact.has(alb.reparacionId)) return false;
+        if (alb.instalacionId && instIdsNoFact.has(alb.instalacionId)) return false;
+        if (alb.urgenciaId && urgIdsNoFact.has(alb.urgenciaId)) return false;
+      }
+      return true;
+    });
+
+    // Deduplicar por origen (parteId / reparacionId / instalacionId / urgenciaId) conservando siempre el más completo/reciente
+    const scoreAlb = (a: Albaran) => {
+      let sc = 0;
+      if (a.firmaCliente && a.firmaCliente.length > 50) sc += 1000;
+      if (a.firmaTecnico && a.firmaTecnico.length > 50) sc += 500;
+      sc += (a.items?.length || 0) * 10;
+      const ts = new Date((a as any).updatedAt || a.fechaCreacion || 0).getTime() || 0;
+      return sc * 1e13 + ts;
+    };
+    const porOrigen = new Map<string, Albaran>();
+    const resultado: Albaran[] = [];
+    for (const alb of sinParesFact) {
+      const originKey = alb.parteId
+        ? `parte:${alb.parteId}`
+        : alb.reparacionId
+        ? `rep:${alb.reparacionId}`
+        : alb.instalacionId
+        ? `inst:${alb.instalacionId}`
+        : alb.urgenciaId
+        ? `urg:${alb.urgenciaId}`
+        : '';
+      if (!originKey) {
+        resultado.push(alb);
+        continue;
+      }
+      const prev = porOrigen.get(originKey);
+      if (!prev || scoreAlb(alb) > scoreAlb(prev)) {
+        porOrigen.set(originKey, alb);
+      }
+    }
+    porOrigen.forEach(alb => resultado.push(alb));
+    return resultado;
+  }, [albaranes, modoActivo]);
+
+  useEffect(() => {
+    if (!embeddedInitialForm) return;
+    let cancelled = false;
+    (async () => {
+      const nextId = embeddedInitialForm.id || await obtenerSiguienteNumeroAlbaran();
+      if (cancelled) return;
+      const suf = extraerSufijoSecuencia(nextId);
+      setForm({
+        id: nextId,
+        empresaId: embeddedInitialForm.empresaId || obtenerEmpresaPorDefecto(empresas) || '',
+        clienteId: embeddedInitialForm.clienteId || '',
+        centroId: embeddedInitialForm.centroId || '',
+        parteId: embeddedInitialForm.parteId,
+        numeroMantenimiento: embeddedInitialForm.numeroMantenimiento,
+        numeroPedido: embeddedInitialForm.numeroPedido || (suf ? `PDV.${suf}` : ''),
+        titulo: embeddedInitialForm.titulo || '',
+        periodicidad: embeddedInitialForm.periodicidad || '',
+        tipoAlbaran: embeddedInitialForm.tipoAlbaran || 'revision',
+        sinValorar: embeddedInitialForm.sinValorar ?? false,
+        fechaCreacion: embeddedInitialForm.fechaCreacion || new Date().toISOString(),
+        items: embeddedInitialForm.items && embeddedInitialForm.items.length > 0
+          ? embeddedInitialForm.items
+          : [{ cantidad: 1, concepto: '', descripcion: '', precioUnidad: 0, subtotal: 0 }],
+        nombreFirmante: embeddedInitialForm.nombreFirmante || '',
+        tecnicoId: embeddedInitialForm.tecnicoId || '',
+        facturado: embeddedInitialForm.facturado ?? false,
+        firmaCliente: embeddedInitialForm.firmaCliente,
+        firmaTecnico: embeddedInitialForm.firmaTecnico
+      });
+      setView('form');
+    })();
+    return () => { cancelled = true; };
+  }, [embeddedInitialForm]);
+
+  const pendingCount = useMemo(() => {
+    const sourceList = modoActivo === 'todos' ? albaranesUnificados : albaranes;
+    return sourceList.filter(alb => {
+      if (modoActivo === 'todos') {
+        return !alb.facturado;
+      }
       if (modoActivo === 'revision') {
         return esDeRevision(alb) && alb.tipoAlbaran !== 'facturacion' && !alb.facturado;
       }
@@ -203,8 +321,8 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
         return esDeOperaciones(alb) && alb.tipoAlbaran !== 'facturacion' && alb.tipoAlbaran !== 'revision' && !alb.facturado;
       }
       return alb.tipoAlbaran !== 'trabajo' && alb.tipoAlbaran !== 'revision' && !alb.sinValorar && !alb.facturado;
-    }).length,
-  [albaranes, modoActivo]);
+    }).length;
+  }, [albaranes, albaranesUnificados, modoActivo]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -401,22 +519,22 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
     }
   };
 
-  const handleDescargarAlbaranPDF = async (alb: Albaran) => {
+  const prepararDatosAlbaranPDF = async (alb: Albaran) => {
     const eqsDelCentro = equipos.filter(e => e.centroId === alb.centroId);
     
-    // Si es para facturar, el logotipo y datos emisores son SIEMPRE de Avanfoc
-    let empresa: Empresa | undefined;
-    if (modoActivo === 'facturacion' || alb.tipoAlbaran === 'facturacion') {
-      empresa = obtenerEmpresaAvanfoc(empresas) || empresas.find(e => /(?:abanfoc|avanfoc)/i.test(e.nombre || '')) || empresas[0];
-    } else {
-      const empId = alb.empresaId || centros.find(c => c._docId === alb.centroId || c.id === alb.centroId)?.empresaId;
-      empresa = empresas.find(e => e._docId === empId || e.id === empId || (e.nombre && typeof e.nombre === 'string' && e.nombre.trim().toLowerCase() === empId?.trim().toLowerCase()));
-      if (!empresa && empId) {
-        try {
-          const docSnap = await getDoc(doc(db, 'empresa', empId));
-          if (docSnap.exists()) empresa = { _docId: docSnap.id, ...(docSnap.data() as any) };
-        } catch(e){}
-      }
+    // Usar siempre la empresa mantenedora elegida en el trabajo/centro
+    const empId = alb.empresaId || centros.find(c => c._docId === alb.centroId || c.id === alb.centroId)?.empresaId;
+    let empresa: Empresa | undefined = empresas.find(
+      e => e._docId === empId || e.id === empId || (e.nombre && typeof e.nombre === 'string' && e.nombre.trim().toLowerCase() === empId?.trim().toLowerCase())
+    );
+    if (!empresa && empId) {
+      try {
+        const docSnap = await getDoc(doc(db, 'empresa', empId));
+        if (docSnap.exists()) empresa = { _docId: docSnap.id, ...(docSnap.data() as any) };
+      } catch(e){}
+    }
+    if (!empresa) {
+      empresa = obtenerEmpresaAvanfoc(empresas) || empresas[0];
     }
 
     const tecnico = tecnicos.find(t => t.id === alb.tecnicoId);
@@ -425,8 +543,35 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
     const centro = centros.find(c => c._docId === alb.centroId || c.id === alb.centroId);
     const clienteParaPDF = cliente || (alb.clienteNombreLibre ? { nombre: alb.clienteNombreLibre } : null);
     const centroParaPDF = centro || (alb.centroNombreLibre ? { nombre: alb.centroNombreLibre } : null);
-    const esSinVal = modoActivo !== 'facturacion' && (alb.tipoAlbaran === 'trabajo' || alb.tipoAlbaran === 'revision' || alb.sinValorar || modoActivo === 'revision' || modoActivo === 'trabajo');
+    const tieneImporte = (alb.items || []).some(it => Number(it.precioUnidad) > 0 || Number(it.subtotal) > 0);
+    const esSinVal = Boolean(alb.sinValorar) && !tieneImporte;
+    return { eqsDelCentro, empresa, tecnicoNombre, clienteParaPDF, centroParaPDF, esSinVal };
+  };
+
+  const handleDescargarAlbaranPDF = async (alb: Albaran) => {
+    const { eqsDelCentro, empresa, tecnicoNombre, clienteParaPDF, centroParaPDF, esSinVal } = await prepararDatosAlbaranPDF(alb);
     await generarAlbaranPDF(clienteParaPDF as any, centroParaPDF as any, eqsDelCentro as any[], alb.numeroMantenimiento || alb.id, tecnicoNombre, alb.firmaCliente, alb.firmaTecnico, alb.nombreFirmante, alb.items, empresa as any, false, alb.titulo, alb.periodicidad, undefined, alb.numeroPedido, alb.fechaCreacion, esSinVal);
+  };
+
+  const cerrarPreviewPdf = () => {
+    if (previewPdfModal?.url?.startsWith('blob:')) {
+      try { URL.revokeObjectURL(previewPdfModal.url); } catch { /* ignore */ }
+    }
+    setPreviewPdfModal(null);
+  };
+
+  const handleVistaPreviaAlbaranPDF = async (alb: Albaran) => {
+    setLoadingPreviewPdf(true);
+    try {
+      const { eqsDelCentro, empresa, tecnicoNombre, clienteParaPDF, centroParaPDF, esSinVal } = await prepararDatosAlbaranPDF(alb);
+      const blobUrl = await generarAlbaranPDFView(clienteParaPDF as any, centroParaPDF as any, eqsDelCentro as any[], alb.numeroMantenimiento || alb.id, tecnicoNombre, alb.firmaCliente, alb.firmaTecnico, alb.nombreFirmante, alb.items, empresa as any, alb.titulo, alb.periodicidad, alb.numeroPedido, alb.fechaCreacion, esSinVal);
+      if (previewPdfModal?.url?.startsWith('blob:')) {
+        try { URL.revokeObjectURL(previewPdfModal.url); } catch { /* ignore */ }
+      }
+      setPreviewPdfModal({ albaran: alb, url: blobUrl });
+    } finally {
+      setLoadingPreviewPdf(false);
+    }
   };
 
   const handleOpenCrearFactura = (alb: Albaran) => {
@@ -462,83 +607,6 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
     const per = alb.periodicidad || alb.titulo || '';
 
     if (esCuotaFija) {
-      const cf = obtenerCuotaFijaContrato(cen, per);
-      if (cf > 0) {
-        const perL = (per || 'trimestral').toLowerCase().trim();
-        const tipoPer = perL.includes('anual') ? 'anual' : perL.includes('semestral') ? 'semestral' : perL.includes('mensual') ? 'mensual' : 'trimestral';
-        const descCuotaOficial = `Cuota ${tipoPer} revisión sistemas contra incendios`;
-
-        const esLineaDeCuota = (it: any) => {
-          const d = (it.descripcion || '').toLowerCase();
-          const c = (it.concepto || '').toLowerCase();
-          return d.includes('cuota') || c.includes('cuota') || d.includes('revisión sistemas') || d.includes('revision sistemas');
-        };
-
-        const indexCuota = alb.items.findIndex(esLineaDeCuota);
-        let newItems: any[] = [];
-        let cambio = false;
-
-        if (indexCuota >= 0) {
-          // Ya existe una o más líneas de cuota: unificar en UNA SOLA línea limpia
-          let cuotaProcesada = false;
-          for (let idx = 0; idx < alb.items.length; idx++) {
-            const it = alb.items[idx];
-            if (esLineaDeCuota(it)) {
-              if (!cuotaProcesada) {
-                cuotaProcesada = true;
-                const descActual = (it.descripcion || '').trim();
-                const descLimpia = descActual.toLowerCase().includes('sistemas contra incendios') ? descActual : descCuotaOficial;
-                if (Number(it.precioUnidad) !== cf || Number(it.subtotal) !== cf || it.descripcion !== descLimpia) {
-                  cambio = true;
-                }
-                newItems.push({
-                  ...it,
-                  cantidad: 1,
-                  descripcion: descLimpia,
-                  precioUnidad: cf,
-                  subtotal: cf
-                });
-              } else {
-                // Duplicado encontrado: omitir para que solo quede una línea
-                cambio = true;
-              }
-            } else {
-              if (Number(it.precioUnidad) !== 0 || Number(it.subtotal) !== 0) {
-                cambio = true;
-              }
-              newItems.push({ ...it, precioUnidad: 0, subtotal: 0 });
-            }
-          }
-        } else {
-          // No existe la línea de cuota fija: añadirla al principio y fijar los equipos a precio 0
-          cambio = true;
-          const conceptoStr = per.toLowerCase().includes('revisión') || per.toLowerCase().includes('revision') ? per : `Revisión ${per}`;
-          const cuotaItem = {
-            cantidad: 1,
-            concepto: conceptoStr,
-            descripcion: descCuotaOficial,
-            precioUnidad: cf,
-            subtotal: cf
-          };
-          const equipItems = alb.items.map(it => ({
-            ...it,
-            precioUnidad: 0,
-            subtotal: 0
-          }));
-          newItems = [cuotaItem, ...equipItems];
-        }
-
-        if (cambio) {
-          return {
-            albaran: {
-              ...alb,
-              centroId: cen._docId || cen.id || alb.centroId,
-              items: newItems
-            },
-            modificado: true
-          };
-        }
-      }
       return { albaran: alb, modificado: false };
     } else {
       // Modalidad por sistemas / equipos
@@ -601,9 +669,15 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
 
   const confirmDeleteAlbaran = async () => {
     if (!albaranIdToDelete) return;
+    const targetId = albaranIdToDelete;
     setIsConfirmModalOpen(false);
-    await deleteAlbaran(albaranIdToDelete);
     setAlbaranIdToDelete(null);
+    try {
+      await deleteAlbaran(targetId);
+    } catch (error) {
+      console.error('Error al enviar el albarán a la papelera:', error);
+      alert('No se pudo eliminar el albarán. Inténtalo de nuevo.');
+    }
   };
 
   const handleDuplicateAlbaran = async (alb: Albaran) => {
@@ -626,9 +700,15 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
   };
 
   const filtered = useMemo(() => {
-    return albaranes.filter(alb => {
+    const sourceList = modoActivo === 'todos' ? albaranesUnificados : albaranes;
+    return sourceList.filter(alb => {
       // Filtrar según el modo activo:
-      if (modoActivo === 'revision') {
+      if (modoActivo === 'todos') {
+        if (filtroTipoTrabajo !== 'todos') {
+          const tipo = obtenerTipoTrabajoAlbaran(alb);
+          if (tipo.key !== filtroTipoTrabajo) return false;
+        }
+      } else if (modoActivo === 'revision') {
         if (!esDeRevision(alb)) return false;
         if (alb.tipoAlbaran === 'facturacion') return false;
       } else if (modoActivo === 'trabajo') {
@@ -642,14 +722,18 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
       if (isTecnicoMode && alb.facturado) return false;
       
       const cliente = clientes.find(c => c.id === alb.clienteId);
+      const centro = centros.find(c => c._docId === alb.centroId || c.id === alb.centroId);
       const term = searchTerm.toLowerCase();
       
       const matchesSearch = 
         alb.id.toLowerCase().includes(term) ||
+        (alb.titulo && alb.titulo.toLowerCase().includes(term)) ||
         (alb.numeroMantenimiento && String(alb.numeroMantenimiento).toLowerCase().includes(term)) ||
         (alb.numeroPedido && String(alb.numeroPedido).toLowerCase().includes(term)) ||
         (cliente && cliente.nombre.toLowerCase().includes(term)) ||
-        (alb.clienteNombreLibre && alb.clienteNombreLibre.toLowerCase().includes(term));
+        (centro && centro.nombre.toLowerCase().includes(term)) ||
+        (alb.clienteNombreLibre && alb.clienteNombreLibre.toLowerCase().includes(term)) ||
+        (alb.centroNombreLibre && alb.centroNombreLibre.toLowerCase().includes(term));
         
       const matchesFilter = (modoActivo === 'revision' || modoActivo === 'trabajo') ? true : (!showOnlyPending || !alb.facturado);
       
@@ -845,8 +929,8 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
     const rawFirmaCliente = canvasClienteRef.current?.toDataURL('image/png') || '';
     const rawFirmaTecnico = canvasTecnicoRef.current?.toDataURL('image/png') || '';
 
-    const firmaCliente = isCanvasBlank(canvasClienteRef.current) ? '' : rawFirmaCliente;
-    const firmaTecnico = isCanvasBlank(canvasTecnicoRef.current) ? '' : rawFirmaTecnico;
+    const firmaCliente = isCanvasBlank(canvasClienteRef.current) ? (form.firmaCliente || '') : rawFirmaCliente;
+    const firmaTecnico = isCanvasBlank(canvasTecnicoRef.current) ? (form.firmaTecnico || '') : rawFirmaTecnico;
 
     const albaranToSave: Albaran = { // Removed type assertion
       ...form,
@@ -854,6 +938,11 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
       firmaTecnico,
       fechaCreacion: form.fechaCreacion || new Date().toISOString()
     };
+
+    if (onEmbeddedSubmitFinal) {
+      await onEmbeddedSubmitFinal(albaranToSave);
+      return;
+    }
 
     setIsSending(true);
     setSendProgress(20);
@@ -960,19 +1049,23 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
               ? 'Albarán de Revisión'
               : modoActivo === 'trabajo'
               ? 'Albarán de Trabajo'
-              : 'Albarán para Facturar'}
+              : modoActivo === 'facturacion'
+              ? 'Albarán para Facturar'
+              : 'Albaranes'}
           </h1>
           <p className="text-xs font-semibold text-zinc-500 mt-1">
             {modoActivo === 'revision'
               ? 'Historial de albaranes de revisión y mantenimientos periódicos (sin valoración económica).'
               : modoActivo === 'trabajo'
               ? 'Albaranes de pedidos de venta, reparaciones e instalaciones (operaciones de campo sin valorar).'
-              : 'Todos los albaranes valorados listos para emitir facturas bajo el logotipo de Avanfoc.'}
+              : modoActivo === 'facturacion'
+              ? 'Todos los albaranes valorados listos para emitir facturas bajo el logotipo de Avanfoc.'
+              : 'Lista unificada de albaranes de revisiones, instalaciones, reparaciones, avisos y trabajos con el logotipo de su empresa mantenedora.'}
           </p>
         </div>
 
         {/* BARRA DE ACCIONES Y FILTROS */}
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 mb-6">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 mb-4">
           {/* Pestañas */}
           {!isTecnicoMode && (
             <div className="flex items-center gap-1.5 bg-zinc-100 p-1.5 rounded-2xl w-fit border border-zinc-200/40 overflow-x-auto">
@@ -1043,6 +1136,34 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
           </div>
         </div>
 
+        {modoActivo === 'todos' && (
+          <div className="flex flex-wrap items-center gap-2 mb-6">
+            {(
+              [
+                { key: 'todos', label: 'Todos los tipos' },
+                { key: 'revision', label: 'Revisión' },
+                { key: 'instalacion', label: 'Instalación' },
+                { key: 'reparacion', label: 'Reparación' },
+                { key: 'aviso', label: 'Aviso / Urgencia' },
+                { key: 'otro', label: 'Otros trabajos' },
+              ] as const
+            ).map(opt => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setFiltroTipoTrabajo(opt.key)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  filtroTipoTrabajo === opt.key
+                    ? 'bg-zinc-900 text-white border-zinc-900 shadow-xs'
+                    : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50 hover:text-zinc-900'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {filtered.length === 0 ? (
           <div className="bg-white rounded-3xl border border-zinc-200 p-16 text-center shadow-sm">
             <div className="w-16 h-16 bg-zinc-100 rounded-3xl flex items-center justify-center mx-auto mb-6"><FileDigit className="w-8 h-8 text-zinc-400" /></div>
@@ -1073,7 +1194,15 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-mono font-bold text-zinc-400 bg-zinc-100 px-1.5 py-0.5 rounded">{alb.id}</span>
-                        {modoActivo !== 'facturacion' ? (
+                        {(() => {
+                          const tipo = obtenerTipoTrabajoAlbaran(alb);
+                          return (
+                            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md border ${tipo.badgeClass}`}>
+                              {tipo.label}
+                            </span>
+                          );
+                        })()}
+                        {(modoActivo === 'revision' || modoActivo === 'trabajo') ? (
                           <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md border flex items-center gap-0.5 ${
                             isFirmaValida(alb.firmaCliente)
                               ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
@@ -1167,6 +1296,12 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
                         )}
                       </div>
                     </th>
+                    <th className="w-px whitespace-nowrap px-4 py-3 text-left">
+                      <span>Tipo</span>
+                    </th>
+                    <th className="w-px whitespace-nowrap px-4 py-3 text-left">
+                      <span>Empresa</span>
+                    </th>
                     <th 
                       onClick={() => handleSort('centro')} 
                       className="px-4 py-3 text-left cursor-pointer hover:text-zinc-950 transition-colors select-none group"
@@ -1249,6 +1384,29 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
                             <span className="text-slate-300">—</span>
                           )}
                         </td>
+                        <td className="w-px whitespace-nowrap px-4 py-4">
+                          {(() => {
+                            const tipo = obtenerTipoTrabajoAlbaran(alb);
+                            return (
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border inline-flex items-center ${tipo.badgeClass}`}>
+                                {tipo.label}
+                              </span>
+                            );
+                          })()}
+                        </td>
+                        <td className="w-px whitespace-nowrap px-4 py-4">
+                          {(() => {
+                            const empId = alb.empresaId || centro?.empresaId;
+                            const emp = empresas.find(e => e._docId === empId || e.id === empId || (e.nombre && empId && e.nombre.trim().toLowerCase() === empId.trim().toLowerCase()));
+                            return emp ? (
+                              <span className="text-[11px] font-semibold text-zinc-700 truncate block max-w-[160px]" title={emp.nombre}>
+                                {emp.nombre}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-slate-300">—</span>
+                            );
+                          })()}
+                        </td>
                         <td className="px-4 py-4 text-xs text-slate-600">
                           <div className="flex items-center gap-1.5">
                             <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -1263,7 +1421,7 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
                           </span>
                         </td>
                         <td className="w-px whitespace-nowrap px-4 py-4 text-center">
-                          {modoActivo !== 'facturacion' ? (
+                          {(modoActivo === 'revision' || modoActivo === 'trabajo') ? (
                             <span 
                               className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border inline-flex items-center gap-1 ${
                                 isFirmaValida(alb.firmaCliente) 
@@ -1304,7 +1462,7 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
         {accionesModalItem && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
             <div 
-              className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-150"
+              className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-150"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Cabecera oscura moderna */}
@@ -1355,7 +1513,7 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
                   <Signature className="w-3.5 h-3.5" />
                   {isFirmaValida(accionesModalItem.firmaCliente) ? 'Firmado' : 'Sin firma'}
                 </span>
-                {modoActivo === 'facturacion' && (() => {
+                {(modoActivo === 'todos' || modoActivo === 'facturacion') && (() => {
                   const total = (accionesModalItem.items || []).reduce((s, i) => s + (Number(i.subtotal) || ((Number(i.cantidad) || 0) * (Number(i.precioUnidad) || 0))), 0);
                   return (
                     <span className="font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/80 ml-auto">
@@ -1367,6 +1525,30 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
 
               {/* Listado de acciones */}
               <div className="p-6 flex flex-col gap-3">
+                {/* Acción 0: Vista Previa PDF */}
+                <button
+                  type="button"
+                  disabled={loadingPreviewPdf}
+                  onClick={() => {
+                    const alb = accionesModalItem;
+                    setAccionesModalItem(null);
+                    handleVistaPreviaAlbaranPDF(alb);
+                  }}
+                  className="w-full flex items-center gap-3.5 p-3 rounded-2xl border border-indigo-200 bg-indigo-50/50 hover:bg-indigo-50 text-indigo-950 transition-all text-left cursor-pointer group hover:shadow-xs disabled:opacity-60"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <Eye className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="text-sm font-semibold text-indigo-950 block">
+                      {loadingPreviewPdf ? 'Generando vista previa...' : 'Vista Previa del Albarán (PDF)'}
+                    </span>
+                    <span className="text-xs text-indigo-600/80 truncate block">
+                      Revisar los datos del albarán en pantalla sin descargarlo
+                    </span>
+                  </div>
+                </button>
+
                 {/* Acción 1: Descargar PDF */}
                 <button
                   type="button"
@@ -1391,7 +1573,7 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
                 </button>
 
                 {/* Acción 2: Facturación / Conexión directa */}
-                {!isVisualizador && !isTecnicoMode && modoActivo === 'facturacion' && (
+                {!isVisualizador && !isTecnicoMode && (modoActivo === 'todos' || modoActivo === 'facturacion') && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1489,7 +1671,7 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
                     onClick={() => {
                       const alb = accionesModalItem;
                       setAccionesModalItem(null);
-                      handleDeleteAlbaran(alb.id);
+                      handleDeleteAlbaran((alb as any)._docId || alb.id);
                     }}
                     className="w-full flex items-center gap-3.5 p-3 rounded-2xl border border-red-200/80 bg-red-50/40 hover:bg-red-50 text-red-700 transition-all text-left cursor-pointer group hover:shadow-xs"
                   >
@@ -1507,6 +1689,59 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
                   </button>
                 )}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Modal de Vista Previa del PDF del Albarán */}
+        {previewPdfModal && (
+          <div
+            onClick={cerrarPreviewPdf}
+            className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 z-[310] animate-in fade-in duration-150"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl w-full max-w-5xl h-[90vh] shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
+            >
+              <div className="px-4 sm:px-6 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-3 shrink-0">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-indigo-400 shrink-0" />
+                    <h3 className="text-sm sm:text-base font-bold truncate">
+                      Vista Previa — Albarán {previewPdfModal.albaran.id}
+                    </h3>
+                  </div>
+                  <p className="text-[11px] text-slate-300 truncate mt-0.5">
+                    {clientes.find(c => c.id === previewPdfModal.albaran.clienteId)?.nombre || previewPdfModal.albaran.clienteNombreLibre || 'Cliente'}
+                    {(centros.find(c => c._docId === previewPdfModal.albaran.centroId || c.id === previewPdfModal.albaran.centroId)?.nombre || previewPdfModal.albaran.centroNombreLibre)
+                      ? ` · ${centros.find(c => c._docId === previewPdfModal.albaran.centroId || c.id === previewPdfModal.albaran.centroId)?.nombre || previewPdfModal.albaran.centroNombreLibre}`
+                      : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleDescargarAlbaranPDF(previewPdfModal.albaran)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Descargar PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cerrarPreviewPdf}
+                    className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                    title="Cerrar vista previa"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+              <iframe
+                src={previewPdfModal.url}
+                title={`Vista previa albarán ${previewPdfModal.albaran.id}`}
+                className="w-full flex-1 border-0 bg-slate-100"
+              />
             </div>
           </div>
         )}
@@ -1564,8 +1799,19 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
     <div className="min-h-screen bg-zinc-50 p-4 md:p-8">
       <div className="max-w-5xl mx-auto">
         <div className="flex items-center justify-between mb-8">
-          <button onClick={() => { setView('list'); setEditingId(null); }} className="flex items-center gap-2 text-sm font-medium text-zinc-500 hover:text-black transition-colors">
-            <ArrowLeft className="w-4 h-4" /> Volver al registro
+          <button
+            type="button"
+            onClick={() => {
+              if (onEmbeddedCancel) {
+                onEmbeddedCancel();
+              } else {
+                setView('list');
+                setEditingId(null);
+              }
+            }}
+            className="flex items-center gap-2 text-sm font-medium text-zinc-500 hover:text-black transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" /> {onEmbeddedCancel ? 'Volver al parte' : 'Volver al registro'}
           </button>
         </div>
 
@@ -2010,8 +2256,8 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro }: 
               </div>
 
               <div className="flex justify-end pt-8">
-                <button type="submit" className="flex items-center gap-2 bg-black text-white px-10 py-4 rounded-3xl font-bold hover:bg-zinc-800 transition-all shadow-lg active:scale-95">
-                  <Save className="w-5 h-5" /> {editingId ? 'Actualizar Albarán' : 'Generar y Guardar Albarán'}
+                <button type="submit" className="flex items-center gap-2 bg-black text-white px-10 py-4 rounded-3xl font-bold hover:bg-zinc-800 transition-all shadow-lg active:scale-95 cursor-pointer">
+                  <Save className="w-5 h-5" /> {onEmbeddedSubmitFinal ? 'Finalizar Revisión y Guardar Albarán' : (editingId ? 'Actualizar Albarán' : 'Generar y Guardar Albarán')}
                 </button>
               </div>
             </form>

@@ -2320,8 +2320,8 @@ if (fs.existsSync(pdfGenPath)) {
   const fbPath136 = path.join(__dirname, '..', 'src', 'firebase.tsx');
   if (fs.existsSync(fbPath136)) {
     const fbContent136 = fs.readFileSync(fbPath136, 'utf8');
-    if (!fbContent136.includes('esAlbaranSinValorar') || !fbContent136.includes('esFacturacionDeParte')) {
-      errors.push('CRÍTICO: firebase.tsx debe mantener el envío por correo exclusivo del albarán sin valorar al firmar parte (REGLA 136).');
+    if (!fbContent136.includes('esAlbaranSinValorar') || !fbContent136.includes('Ha finalizado un trabajo generando un albarán tipo:')) {
+      errors.push('CRÍTICO: firebase.tsx debe mantener el envío por correo del albarán unificado con el resumen de tipo, cliente y empresa mantenedora.');
     }
   }
 
@@ -2836,6 +2836,153 @@ if (fs.existsSync(pdfGenPath)) {
       reqHoyIcons147.some((ic) => !appContent147.includes(ic))
     ) {
       errors.push('CRÍTICO: App.tsx debe mantener Notificaciones (1ª col roja con presupuestos firmados y parpadeo escalonado), Tareas (2ª), Facturación (3ª índigo), Stock (4ª) y sus iconos Flat Long Shadow (REGLA 147).');
+    }
+  }
+
+  // REGLA 148: Blindaje de Vista Previa Albarán, Anulación de Cuotas en Albaranes, Papelera, Atrás en móvil, Planificación ON/OFF, Deduplicación Presupuestos y Planos (1 zona/hoja + cabecera + H: + m²/m³)
+  const albPath148 = path.join(__dirname, '..', 'src', 'Albaranes.tsx');
+  if (fs.existsSync(albPath148)) {
+    const albContent148 = fs.readFileSync(albPath148, 'utf8');
+    if (
+      !albContent148.includes('generarAlbaranPDFView') ||
+      !albContent148.includes('previewPdfModal') ||
+      !albContent148.includes('prepararDatosAlbaranPDF') ||
+      !albContent148.includes('Vista Previa del Albarán (PDF)') ||
+      !albContent148.includes('max-w-2xl') ||
+      !albContent148.includes('max-w-5xl h-[90vh]') ||
+      !albContent148.includes('handleDeleteAlbaran((alb as any)._docId || alb.id)') ||
+      albContent148.includes('obtenerCuotaFijaContrato')
+    ) {
+      errors.push('CRÍTICO: Albaranes.tsx debe mantener vista previa PDF, modal ancho (max-w-2xl), visor (max-w-5xl h-[90vh]), borrado por _docId || id y sin cuota fija (REGLA 148).');
+    }
+  }
+  const revChkPath148 = path.join(__dirname, '..', 'src', 'RevisionChecklist.tsx');
+  if (fs.existsSync(revChkPath148)) {
+    const revContent148 = fs.readFileSync(revChkPath148, 'utf8');
+    if (
+      revContent148.includes('obtenerCuotaFijaContrato') ||
+      !revContent148.includes('bg-blue-600 text-white') ||
+      !revContent148.includes('<span>Atrás</span>')
+    ) {
+      errors.push('CRÍTICO: RevisionChecklist.tsx debe mantener el botón Atrás azul con flecha blanca y sin cuota fija en albaranes (REGLA 148).');
+    }
+  }
+  if (fs.existsSync(pdfGenPath)) {
+    const pdfContent148 = fs.readFileSync(pdfGenPath, 'utf8');
+    if (
+      !pdfContent148.includes('items.filter(item => !esLineaCuotaGen(item))') ||
+      pdfContent148.includes('revisión sistemas contra incendios`')
+    ) {
+      errors.push('CRÍTICO: pdfGenerator.ts debe filtrar líneas de cuota en generarAlbaranPDF y no generar texto de cuota (REGLA 148).');
+    }
+  }
+  if (fs.existsSync(partesTecPath146) && fs.existsSync(dashTecPath146)) {
+    const pt148 = fs.readFileSync(partesTecPath146, 'utf8');
+    const dt148 = fs.readFileSync(dashTecPath146, 'utf8');
+    if (!pt148.includes("sessionStorage.setItem('tecnico_return_view', 'partes')") || !dt148.includes("sessionStorage.getItem('tecnico_return_view')")) {
+      errors.push('CRÍTICO: PartesTecnico.tsx y DashboardTecnico.tsx deben restaurar la vista partes al volver desde un parte en móvil/tablet (REGLA 148).');
+    }
+  }
+  const centrosPath148 = path.join(__dirname, '..', 'src', 'Centros.tsx');
+  const planifPath148 = path.join(__dirname, '..', 'src', 'Planificacion.tsx');
+  if (fs.existsSync(centrosPath148) && fs.existsSync(planifPath148)) {
+    const cen148 = fs.readFileSync(centrosPath148, 'utf8');
+    const plan148 = fs.readFileSync(planifPath148, 'utf8');
+    if (
+      !cen148.includes('planificacionActiva: false') ||
+      !cen148.includes('if (planificacionOn)') ||
+      !cen148.includes('<span>Planificación</span>') ||
+      !plan148.includes('if (centro?.planificacionActiva === false) return null;')
+    ) {
+      errors.push('CRÍTICO: Centros.tsx y Planificacion.tsx deben mantener el interruptor Planificación ON/OFF (OFF por defecto en nuevos centros) (REGLA 148).');
+    }
+  }
+  if (fs.existsSync(presupuestosPath)) {
+    const pres148 = fs.readFileSync(presupuestosPath, 'utf8');
+    if (!pres148.includes('const savedDocId = (saved as any)._docId;')) {
+      errors.push('CRÍTICO: Presupuestos.tsx debe deduplicar al añadir un presupuesto nuevo con savedDocId (REGLA 148).');
+    }
+  }
+  const notasPath148 = path.join(__dirname, '..', 'src', 'Notas.tsx');
+  const notaEdPath148 = path.join(__dirname, '..', 'src', 'components', 'NotaSeccionesEditor.tsx');
+  if (fs.existsSync(notasPath148) && fs.existsSync(notaEdPath148)) {
+    const notas148 = fs.readFileSync(notasPath148, 'utf8');
+    const ed148 = fs.readFileSync(notaEdPath148, 'utf8');
+    if (
+      !notas148.includes('drawCabeceraNotaPdf()') ||
+      !ed148.includes('calcularSuperficieYVolumen') ||
+      !ed148.includes('heightText') ||
+      !ed148.includes('H:${heightTxt}') ||
+      !ed148.includes("tool === 'measure' && el.tipo === 'text'")
+    ) {
+      errors.push('CRÍTICO: Notas.tsx y NotaSeccionesEditor.tsx deben mantener 1 zona/hoja con cabecera repetida, barra dividida Medida + H: movible y cálculo m²/m³ en Leyenda (REGLA 148).');
+    }
+  }
+
+  // REGLA 149: Blindaje de Albaranes Unificados en Documentos / Albaranes
+  const sidebarPath149 = path.join(__dirname, '..', 'src', 'components', 'Sidebar.tsx');
+  const appPath149 = path.join(__dirname, '..', 'src', 'App.tsx');
+  const albPath149 = path.join(__dirname, '..', 'src', 'Albaranes.tsx');
+  const revPath149 = path.join(__dirname, '..', 'src', 'RevisionChecklist.tsx');
+  const opPath149 = path.join(__dirname, '..', 'src', 'PartesTrabajoOperaciones.tsx');
+  if (fs.existsSync(sidebarPath149)) {
+    const sb149 = fs.readFileSync(sidebarPath149, 'utf8');
+    if (sb149.includes('albaranes-revision') || sb149.includes('albaranes-trabajo') || !sb149.includes("title: 'Albaranes'")) {
+      errors.push('CRÍTICO: Sidebar.tsx debe mantener un único menú Albaranes bajo Documentos y anular albaranes-revision y albaranes-trabajo (REGLA 149).');
+    }
+  }
+  if (fs.existsSync(appPath149)) {
+    const app149 = fs.readFileSync(appPath149, 'utf8');
+    if (!app149.includes('tipoAlbaranFiltro="todos"')) {
+      errors.push('CRÍTICO: App.tsx debe renderizar Albaranes con tipoAlbaranFiltro="todos" (REGLA 149).');
+    }
+  }
+  if (fs.existsSync(albPath149)) {
+    const alb149 = fs.readFileSync(albPath149, 'utf8');
+    if (!alb149.includes('obtenerTipoTrabajoAlbaran') || !alb149.includes('albaranesUnificados') || !alb149.includes('filtroTipoTrabajo')) {
+      errors.push('CRÍTICO: Albaranes.tsx debe mantener el listado unificado con filtro por tipo de trabajo y columna de empresa mantenedora (REGLA 149).');
+    }
+  }
+  if (fs.existsSync(revPath149)) {
+    const rev149 = fs.readFileSync(revPath149, 'utf8');
+    if (!rev149.includes('albaranUnificado') || rev149.includes('albaranFacturacion')) {
+      errors.push('CRÍTICO: RevisionChecklist.tsx debe generar un único albaranUnificado al finalizar la revisión (REGLA 149).');
+    }
+  }
+  if (fs.existsSync(opPath149)) {
+    const op149 = fs.readFileSync(opPath149, 'utf8');
+    if (!op149.includes('albaranUnificado') || op149.includes('albaranFacturacion')) {
+      errors.push('CRÍTICO: PartesTrabajoOperaciones.tsx debe generar un único albaranUnificado al finalizar el trabajo (REGLA 149).');
+    }
+  }
+
+  // REGLA 150: Blindaje de Ventana Extra al Albarán al Finalizar Revisión (RevisionChecklist.tsx + Albaranes.tsx)
+  if (fs.existsSync(revPath149) && fs.existsSync(albPath149)) {
+    const rev150 = fs.readFileSync(revPath149, 'utf8');
+    const alb150 = fs.readFileSync(albPath149, 'utf8');
+    if (
+      !rev150.includes('showPreguntaExtraAlbaranModal') ||
+      !rev150.includes('showEditorExtraAlbaranModal') ||
+      !rev150.includes('Has finalizado la revisión, ¿quieres añadir algo extra al albarán?') ||
+      !rev150.includes('embeddedInitialForm={embeddedAlbaranInitialForm}') ||
+      !alb150.includes('Finalizar Revisión y Guardar Albarán')
+    ) {
+      errors.push('CRÍTICO: RevisionChecklist.tsx y Albaranes.tsx deben mantener el modal de pregunta y apertura del formulario completo de Albarán con firma definitiva antes de finalizar (REGLA 150).');
+    }
+  }
+
+  // REGLA 151: Blindaje de Coincidencia 1:1 de Albarán entre Correo, Menú Albaranes y Descarga de Revisión
+  const partesPath151 = path.join(__dirname, '..', 'src', 'Partes.tsx');
+  if (fs.existsSync(partesPath151)) {
+    const p151 = fs.readFileSync(partesPath151, 'utf8');
+    if (!p151.includes('itemsAlbaranGuardado') || !p151.includes('itemsSinValorar')) {
+      errors.push('CRÍTICO: Partes.tsx debe recuperar itemsAlbaranGuardado (revisión + extras) al descargar el albarán de una revisión (REGLA 151).');
+    }
+  }
+  if (fs.existsSync(albPath149)) {
+    const alb151 = fs.readFileSync(albPath149, 'utf8');
+    if (!alb151.includes('porOrigen') || !alb151.includes('onEmbeddedSubmitFinal')) {
+      errors.push('CRÍTICO: Albaranes.tsx debe mantener la deduplicación por origen (porOrigen) y el envío definitivo embebido (onEmbeddedSubmitFinal) (REGLA 151).');
     }
   }
 

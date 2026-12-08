@@ -230,8 +230,86 @@ export function getLeyendaSimbolosPresentes(elementos?: NotaPlanoElemento[]) {
   });
 }
 
+export function calcularSuperficieYVolumen(elementos?: NotaPlanoElemento[]): {
+  m2: number;
+  altura: number;
+  m3: number;
+} {
+  if (!elementos || elementos.length === 0) return { m2: 0, altura: 0, m3: 0 };
+
+  const parseNum = (raw: string): number => {
+    const clean = raw.replace(',', '.').trim();
+    const val = parseFloat(clean);
+    return Number.isFinite(val) && val > 0 ? val : 0;
+  };
+
+  let m2Directo = 0;
+  const horiz: number[] = [];
+  const vert: number[] = [];
+  const allSingle: number[] = [];
+  let altura = 0;
+
+  for (const el of elementos) {
+    if (el.tipo === 'measure' && el.text) {
+      const txt = el.text.trim();
+      const multMatch = txt.match(/([0-9]+(?:[.,][0-9]+)?)\s*[xX×*]\s*([0-9]+(?:[.,][0-9]+)?)/);
+      if (multMatch) {
+        const a = parseNum(multMatch[1]);
+        const b = parseNum(multMatch[2]);
+        if (a > 0 && b > 0) m2Directo += a * b;
+        continue;
+      }
+      const numMatch = txt.match(/([0-9]+(?:[.,][0-9]+)?)/);
+      if (numMatch) {
+        const v = parseNum(numMatch[1]);
+        if (v > 0) {
+          allSingle.push(v);
+          const dx = Math.abs((el.x2 ?? 0) - (el.x1 ?? 0));
+          const dy = Math.abs((el.y2 ?? 0) - (el.y1 ?? 0));
+          if (dx >= dy) horiz.push(v);
+          else vert.push(v);
+        }
+      }
+    } else if (el.tipo === 'text' && el.text) {
+      const hMatch = el.text.trim().match(/^H\s*:\s*([0-9]+(?:[.,][0-9]+)?)/i);
+      if (hMatch) {
+        const hVal = parseNum(hMatch[1]);
+        if (hVal > 0) altura = hVal;
+      }
+    }
+  }
+
+  let m2Pairs = 0;
+  if (horiz.length > 0 && vert.length > 0) {
+    if (
+      horiz.length === 2 &&
+      vert.length === 2 &&
+      Math.abs(horiz[0] - horiz[1]) < 0.01 &&
+      Math.abs(vert[0] - vert[1]) < 0.01
+    ) {
+      // Rectángulo con los 4 lados acotados
+      m2Pairs = horiz[0] * vert[0];
+    } else {
+      const pairs = Math.min(horiz.length, vert.length);
+      for (let i = 0; i < pairs; i++) {
+        m2Pairs += horiz[i] * vert[i];
+      }
+    }
+  } else if (allSingle.length >= 2) {
+    for (let i = 0; i + 1 < allSingle.length; i += 2) {
+      m2Pairs += allSingle[i] * allSingle[i + 1];
+    }
+  }
+
+  const m2 = Math.round((m2Directo + m2Pairs) * 100) / 100;
+  const m3 = m2 > 0 && altura > 0 ? Math.round(m2 * altura * 100) / 100 : 0;
+  return { m2, altura, m3 };
+}
+
 export function hasLeyendaSimbolos(elementos?: NotaPlanoElemento[]): boolean {
-  return getLeyendaSimbolosPresentes(elementos).length > 0;
+  if (getLeyendaSimbolosPresentes(elementos).length > 0) return true;
+  const { m2, altura } = calcularSuperficieYVolumen(elementos);
+  return m2 > 0 || altura > 0;
 }
 
 function drawLegendSymbolPreview(
@@ -294,7 +372,9 @@ export function dibujarLeyendaEnCanvas(
   elementos: NotaPlanoElemento[]
 ) {
   const items = getLeyendaSimbolosPresentes(elementos);
-  if (items.length === 0) return;
+  const { m2, altura, m3 } = calcularSuperficieYVolumen(elementos);
+  const showMetricas = m2 > 0 || altura > 0;
+  if (items.length === 0 && !showMetricas) return;
 
   ctx.save();
   ctx.fillStyle = '#f8fafc';
@@ -319,30 +399,62 @@ export function dibujarLeyendaEnCanvas(
   ctx.textBaseline = 'middle';
   ctx.fillText('LEYENDA', x + w / 2, y + headerH / 2);
 
+  const metricsBoxH = showMetricas ? (altura > 0 ? 58 : 34) : 0;
   const bodyY = y + headerH + 4;
-  const availH = h - headerH - 8;
-  const rowH = Math.min(28, Math.max(20, Math.floor(availH / items.length)));
+  const availH = h - headerH - 8 - metricsBoxH;
 
-  items.forEach((item, idx) => {
-    const ry = bodyY + idx * rowH;
-    const ix = x + 8;
-    const iy = ry + 3;
-    const iw = 22;
-    const ih = rowH - 6;
+  if (items.length > 0 && availH > 16) {
+    const rowH = Math.min(28, Math.max(18, Math.floor(availH / items.length)));
+    items.forEach((item, idx) => {
+      const ry = bodyY + idx * rowH;
+      const ix = x + 8;
+      const iy = ry + 3;
+      const iw = 22;
+      const ih = rowH - 6;
 
-    drawLegendSymbolPreview(ctx, item.tipo, ix, iy, iw, ih);
+      drawLegendSymbolPreview(ctx, item.tipo, ix, iy, iw, ih);
 
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 9.5px sans-serif';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 9.5px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      let label = item.label;
+      const maxTextW = w - (ix - x + iw + 12);
+      while (label.length > 3 && ctx.measureText(label).width > maxTextW) {
+        label = label.slice(0, -4) + '...';
+      }
+      ctx.fillText(label, ix + iw + 7, ry + rowH / 2);
+    });
+  }
+
+  if (showMetricas) {
+    const fmtNum = (n: number) => n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const my = y + h - metricsBoxH;
+    ctx.fillStyle = '#eff6ff';
+    ctx.fillRect(x + 1, my, w - 2, metricsBoxH - 1);
+    ctx.beginPath();
+    ctx.moveTo(x, my);
+    ctx.lineTo(x + w, my);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    let label = item.label;
-    const maxTextW = w - (ix - x + iw + 12);
-    while (label.length > 3 && ctx.measureText(label).width > maxTextW) {
-      label = label.slice(0, -4) + '...';
+    ctx.font = 'bold 9.5px sans-serif';
+    ctx.fillStyle = '#0f2342';
+    ctx.fillText(`m²: ${m2 > 0 ? `${fmtNum(m2)} m²` : '—'}`, x + 8, my + 14);
+
+    if (altura > 0) {
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillStyle = '#475569';
+      ctx.fillText(`H: ${fmtNum(altura)} m`, x + 8, my + 30);
+
+      ctx.font = 'bold 9.5px sans-serif';
+      ctx.fillStyle = '#0369a1';
+      ctx.fillText(`m³: ${m3 > 0 ? `${fmtNum(m3)} m³` : '—'}`, x + 8, my + 46);
     }
-    ctx.fillText(label, ix + iw + 7, ry + rowH / 2);
-  });
+  }
 
   ctx.restore();
 }
@@ -2239,6 +2351,7 @@ function SeccionPlanoCanvas({
     x2: number;
     y2: number;
     text: string;
+    heightText: string;
   } | null>(null);
   const [pendingText, setPendingText] = useState<{
     x: number;
@@ -2552,7 +2665,10 @@ function SeccionPlanoCanvas({
       if (tool !== 'select') {
         for (let i = elementos.length - 1; i >= 0; i--) {
           const el = elementos[i];
-          const matchesTool = el.tipo === tool || (tool === 'barrera' && el.tipo === 'barrera-espejo');
+          const matchesTool =
+            el.tipo === tool ||
+            (tool === 'barrera' && el.tipo === 'barrera-espejo') ||
+            (tool === 'measure' && el.tipo === 'text' && /^H\s*:/i.test(el.text || ''));
           if (matchesTool && hitTestElemento(el, pos.x, pos.y, ctx)) {
             hit = el;
             break;
@@ -2760,7 +2876,8 @@ function SeccionPlanoCanvas({
             y1: draft.y1 ?? 0,
             x2: draft.x2 ?? 0,
             y2: draft.y2 ?? 0,
-            text: ''
+            text: '',
+            heightText: ''
           });
         } else {
           redrawCanvas(elementos, selectedId);
@@ -2861,19 +2978,41 @@ function SeccionPlanoCanvas({
 
   const confirmPendingMeasure = () => {
     if (!pendingMeasure) return;
-    const nuevo: NotaPlanoElemento = {
-      id: `el_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      tipo: 'measure',
-      color,
-      lineWidth,
-      x1: pendingMeasure.x1,
-      y1: pendingMeasure.y1,
-      x2: pendingMeasure.x2,
-      y2: pendingMeasure.y2,
-      text: pendingMeasure.text.trim()
-    };
+    const measureTxt = pendingMeasure.text.trim();
+    const heightTxt = pendingMeasure.heightText.trim();
+    const nuevos: NotaPlanoElemento[] = [];
+    const baseTs = Date.now();
+
+    if (measureTxt || !heightTxt) {
+      nuevos.push({
+        id: `el_${baseTs}_${Math.random().toString(36).slice(2, 6)}`,
+        tipo: 'measure',
+        color,
+        lineWidth,
+        x1: pendingMeasure.x1,
+        y1: pendingMeasure.y1,
+        x2: pendingMeasure.x2,
+        y2: pendingMeasure.y2,
+        text: measureTxt
+      });
+    }
+
+    if (heightTxt) {
+      const mx = Math.round((pendingMeasure.x1 + pendingMeasure.x2) / 2);
+      const my = Math.round((pendingMeasure.y1 + pendingMeasure.y2) / 2) + (measureTxt ? 18 : 0);
+      nuevos.push({
+        id: `el_${baseTs + 1}_${Math.random().toString(36).slice(2, 6)}`,
+        tipo: 'text',
+        color,
+        lineWidth,
+        x: mx,
+        y: my,
+        text: `H:${heightTxt}`
+      });
+    }
+
     setPendingMeasure(null);
-    commitElementos([...elementos, nuevo]);
+    commitElementos([...elementos, ...nuevos]);
   };
 
   const confirmPendingText = () => {
@@ -3965,9 +4104,9 @@ function SeccionPlanoCanvas({
         );
       })()}
 
-      {/* Entrada inline de medida */}
+      {/* Entrada inline de medida dividida en Medida (con cota) y H: Altura (sin cota) */}
       {pendingMeasure && (
-        <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
           <Ruler className="w-4 h-4 text-amber-600 shrink-0" />
           <input
             type="text"
@@ -3980,13 +4119,29 @@ function SeccionPlanoCanvas({
                 confirmPendingMeasure();
               }
             }}
-            placeholder="Escribe la medida (ej: 3,50 m)..."
-            className="flex-1 px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-none"
+            placeholder="Medida (ej: 3,50 m)..."
+            className="flex-1 min-w-[120px] px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-none"
           />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-xs font-black text-amber-900">H:</span>
+            <input
+              type="text"
+              value={pendingMeasure.heightText}
+              onChange={(e) => setPendingMeasure({ ...pendingMeasure, heightText: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  confirmPendingMeasure();
+                }
+              }}
+              placeholder="2,30"
+              className="w-24 px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-none"
+            />
+          </div>
           <button
             type="button"
             onClick={confirmPendingMeasure}
-            className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded text-[11px] font-bold cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded text-[11px] font-bold cursor-pointer shrink-0"
           >
             <Check className="w-3.5 h-3.5" />
             Poner medida
@@ -4063,9 +4218,29 @@ function SeccionPlanoCanvas({
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <p className="text-[10px] text-slate-500">
-          Consejo: Usa <strong>Mover / Editar</strong> o el modo <strong>Mover</strong> de cada herramienta para desplazar o editar elementos.
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-[10px] text-slate-500">
+            Consejo: Usa <strong>Mover / Editar</strong> o el modo <strong>Mover</strong> de cada herramienta para desplazar o editar elementos.
+          </p>
+          {(() => {
+            const { m2, altura, m3 } = calcularSuperficieYVolumen(elementos);
+            if (m2 <= 0 && altura <= 0) return null;
+            const fmtNum = (n: number) => n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            return (
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200 text-[11px] font-bold text-slate-800">
+                <span>m²: <strong className="text-slate-950">{m2 > 0 ? `${fmtNum(m2)} m²` : '—'}</strong></span>
+                {altura > 0 && (
+                  <>
+                    <span className="text-slate-300">|</span>
+                    <span>H: <strong className="text-slate-950">{fmtNum(altura)} m</strong></span>
+                    <span className="text-slate-300">|</span>
+                    <span>m³: <strong className="text-sky-700">{m3 > 0 ? `${fmtNum(m3)} m³` : '—'}</strong></span>
+                  </>
+                )}
+              </div>
+            );
+          })()}
+        </div>
         <div className="flex items-center gap-2 shrink-0">
           {onGuardarNota && (
             <button
