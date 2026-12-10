@@ -1459,9 +1459,11 @@ export default function PartesTrabajoOperaciones({
                 setSelectedTarea(null);
                 setExistingAlbaranId(null);
               }}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white border border-zinc-200 text-sm font-bold text-zinc-700 hover:text-black hover:border-zinc-300 shadow-xs transition-all cursor-pointer"
+              className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-white border border-zinc-200 text-sm font-bold text-zinc-700 hover:text-black hover:border-zinc-300 shadow-xs transition-all cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <span className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
+              </span>
               Volver a Partes de Trabajo
             </button>
 
@@ -2335,9 +2337,11 @@ export default function PartesTrabajoOperaciones({
           <button
             type="button"
             onClick={() => setVerParteTarea(null)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs sm:text-sm font-extrabold transition-all cursor-pointer border border-zinc-700"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs sm:text-sm font-extrabold transition-all cursor-pointer border border-zinc-700"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <span className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
+              <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
+            </span>
             <span>Ir atrás</span>
           </button>
 
@@ -2871,9 +2875,12 @@ export default function PartesTrabajoOperaciones({
               <button
                 type="button"
                 onClick={onBack}
-                className="p-2 -ml-1 text-zinc-500 hover:text-black transition-colors rounded-xl hover:bg-zinc-100 cursor-pointer"
+                className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors px-2 py-1 rounded-xl hover:bg-slate-100 shrink-0 cursor-pointer"
               >
-                <ArrowLeft className="w-5 h-5" />
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs">
+                  <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
+                </span>
+                <span>Atrás</span>
               </button>
             )}
             <div className="flex-1 min-w-0">

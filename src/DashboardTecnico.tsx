@@ -611,14 +611,14 @@ function DashboardHome({ loggedUser, onLogout, onNavigate }: DashboardTecnicoPro
                   </span>
                   {(() => {
                     const customIcons: Record<string, { src: string; imgClass: string; wrapClass: string }> = {
-                      calendario: { src: '/calendario-icon.png', imgClass: 'w-full h-full object-contain', wrapClass: '' },
+                      calendario: { src: '/calendario-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.08]', wrapClass: 'rounded-full overflow-hidden bg-[#f4b400]' },
                       catalogo: { src: '/catalogo-icon.jpg', imgClass: 'w-full h-full object-cover', wrapClass: 'rounded-full overflow-hidden' },
-                      partes: { src: '/partes-icon.webp', imgClass: 'w-full h-full object-cover scale-[1.4] translate-y-[4%]', wrapClass: 'rounded-full overflow-hidden' },
-                      'partes-trabajo': { src: '/partes-trabajo-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.34]', wrapClass: 'rounded-full overflow-hidden' },
-                      albaranes: { src: '/albaranes-icon.jpg', imgClass: 'w-full h-full object-cover', wrapClass: 'rounded-full overflow-hidden' },
-                      notas: { src: '/notas-icon.jpg', imgClass: 'w-full h-full object-cover', wrapClass: 'rounded-full overflow-hidden' },
-                      centros: { src: '/centros-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.4] translate-y-[4%]', wrapClass: 'rounded-full overflow-hidden' },
-                      buzon: { src: '/buzon-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.18]', wrapClass: 'rounded-full overflow-hidden' },
+                      partes: { src: '/partes-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.08]', wrapClass: 'rounded-full overflow-hidden bg-[#38bdf8]' },
+                      'partes-trabajo': { src: '/partes-trabajo-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.08]', wrapClass: 'rounded-full overflow-hidden bg-[#dc2626]' },
+                      albaranes: { src: '/albaranes-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.05]', wrapClass: 'rounded-full overflow-hidden' },
+                      notas: { src: '/notas-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.08]', wrapClass: 'rounded-full overflow-hidden bg-[#e6007e]' },
+                      centros: { src: '/centros-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.08]', wrapClass: 'rounded-full overflow-hidden bg-[#0066cc]' },
+                      buzon: { src: '/buzon-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.08]', wrapClass: 'rounded-full overflow-hidden bg-[#2f3640]' },
                     };
                     const custom = customIcons[card.id];
                     if (custom) {
@@ -759,17 +759,17 @@ function TecnicoApp({ loggedUser, onLogout }: DashboardTecnicoProps) {
         <div className="sticky top-0 z-50 bg-white border-b border-zinc-200 px-4 py-3 flex items-center justify-between">
           <button
             onClick={() => setCurrentView('dashboard')}
-            className="flex items-center gap-2 text-zinc-600 font-semibold"
+            className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors px-2 py-1 rounded-xl hover:bg-slate-100 shrink-0 cursor-pointer"
           >
-            <span className="w-8 h-8 rounded-full bg-zinc-100 flex items-center justify-center">
-              ←
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs">
+              <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
             </span>
-            Volver
+            <span>Atrás</span>
           </button>
         </div>
         {/* Renderizamos Albaranes (que ya controla su propio layout/scroll) */}
         <div className="pb-20">
-          <Albaranes isTecnicoMode={true} tipoAlbaranFiltro="facturacion" />
+          <Albaranes isTecnicoMode={true} tipoAlbaranFiltro="todos" />
         </div>
       </div>
     );
@@ -781,10 +781,12 @@ function TecnicoApp({ loggedUser, onLogout }: DashboardTecnicoProps) {
         <div className="sticky top-0 z-50 bg-white border-b border-zinc-200 px-4 py-3 flex items-center justify-between">
           <button
             onClick={() => setCurrentView('dashboard')}
-            className="flex items-center gap-2 text-zinc-600 font-semibold"
+            className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors px-2 py-1 rounded-xl hover:bg-slate-100 shrink-0 cursor-pointer"
           >
-            <span className="w-8 h-8 rounded-full bg-zinc-100 flex items-center justify-center">←</span>
-            Volver
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs">
+              <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
+            </span>
+            <span>Atrás</span>
           </button>
         </div>
         <div className="pb-20">
@@ -800,10 +802,12 @@ function TecnicoApp({ loggedUser, onLogout }: DashboardTecnicoProps) {
         <div className="sticky top-0 z-50 bg-white border-b border-zinc-200 px-4 py-3 flex items-center justify-between">
           <button
             onClick={() => setCurrentView('dashboard')}
-            className="flex items-center gap-2 text-zinc-600 font-semibold"
+            className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors px-2 py-1 rounded-xl hover:bg-slate-100 shrink-0 cursor-pointer"
           >
-            <span className="w-8 h-8 rounded-full bg-zinc-100 flex items-center justify-center">←</span>
-            Volver
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs">
+              <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
+            </span>
+            <span>Atrás</span>
           </button>
           <h1 className="text-lg font-bold text-zinc-900">Directorio de Clientes</h1>
         </div>
@@ -820,10 +824,12 @@ function TecnicoApp({ loggedUser, onLogout }: DashboardTecnicoProps) {
         <div className="sticky top-0 z-50 bg-white border-b border-zinc-200 px-4 py-3 flex items-center justify-between">
           <button
             onClick={() => setCurrentView('dashboard')}
-            className="flex items-center gap-2 text-zinc-600 font-semibold"
+            className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors px-2 py-1 rounded-xl hover:bg-slate-100 shrink-0 cursor-pointer"
           >
-            <span className="w-8 h-8 rounded-full bg-zinc-100 flex items-center justify-center">←</span>
-            Volver
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs">
+              <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
+            </span>
+            <span>Atrás</span>
           </button>
           <h1 className="text-lg font-bold text-zinc-900">Directorio de Centros</h1>
         </div>
@@ -909,9 +915,11 @@ function TecnicoApp({ loggedUser, onLogout }: DashboardTecnicoProps) {
         <div className="sticky top-0 z-50 bg-white border-b border-zinc-200 px-4 py-3 flex items-center justify-between shadow-xs">
           <button
             onClick={() => setCurrentView('dashboard')}
-            className="flex items-center gap-2 text-zinc-600 font-semibold cursor-pointer hover:text-zinc-900 transition-colors"
+            className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors px-2 py-1 rounded-xl hover:bg-slate-100 shrink-0 cursor-pointer"
           >
-            <span className="w-8 h-8 rounded-full bg-zinc-100 flex items-center justify-center font-bold">←</span>
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs">
+              <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
+            </span>
             <span>Volver al panel</span>
           </button>
           <h1 className="text-sm font-bold text-zinc-900">Avisos y Urgencias</h1>
@@ -929,9 +937,11 @@ function TecnicoApp({ loggedUser, onLogout }: DashboardTecnicoProps) {
         <div className="sticky top-0 z-50 bg-white border-b border-zinc-200 px-4 py-3 flex items-center justify-between shadow-xs">
           <button
             onClick={() => setCurrentView('dashboard')}
-            className="flex items-center gap-2 text-zinc-600 font-semibold cursor-pointer hover:text-zinc-900 transition-colors"
+            className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors px-2 py-1 rounded-xl hover:bg-slate-100 shrink-0 cursor-pointer"
           >
-            <span className="w-8 h-8 rounded-full bg-zinc-100 flex items-center justify-center font-bold">←</span>
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs">
+              <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
+            </span>
             <span>Volver al panel</span>
           </button>
           <h1 className="text-sm font-bold text-zinc-900">Bloc de Notas</h1>
@@ -988,9 +998,9 @@ export default function DashboardTecnico({ loggedUser, onLogout }: DashboardTecn
         <Route path="/pruebas-tecnicas" element={<PruebasTecnicas />} />
         <Route path="/urgencias" element={<Urgencias />} />
         <Route path="/partes-trabajo" element={<PartesTrabajoOperaciones isTecnicoMode={true} loggedUser={loggedUser} />} />
-        <Route path="/albaranes" element={<Albaranes isTecnicoMode={true} tipoAlbaranFiltro="facturacion" />} />
-        <Route path="/albaranes-revision" element={<Albaranes isTecnicoMode={true} tipoAlbaranFiltro="revision" />} />
-        <Route path="/albaranes-trabajo" element={<Albaranes isTecnicoMode={true} tipoAlbaranFiltro="trabajo" />} />
+        <Route path="/albaranes" element={<Albaranes isTecnicoMode={true} tipoAlbaranFiltro="todos" />} />
+        <Route path="/albaranes-revision" element={<Albaranes isTecnicoMode={true} tipoAlbaranFiltro="todos" />} />
+        <Route path="/albaranes-trabajo" element={<Albaranes isTecnicoMode={true} tipoAlbaranFiltro="todos" />} />
         <Route path="/notas" element={<Notas user={loggedUser} />} />
         <Route path="/revision-checklist" element={<RevisionChecklist />} />
       </Routes>

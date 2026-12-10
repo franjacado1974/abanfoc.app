@@ -2108,8 +2108,8 @@ if (fs.existsSync(pdfGenPath)) {
   const dtPath132 = path.join(__dirname, '..', 'src', 'DashboardTecnico.tsx');
   if (fs.existsSync(dtPath132)) {
     const dtContent132 = fs.readFileSync(dtPath132, 'utf8');
-    if (!dtContent132.includes('<Albaranes isTecnicoMode={true} tipoAlbaranFiltro="facturacion" />')) {
-      errors.push('CRÍTICO: DashboardTecnico.tsx debe abrir Albaranes en modo facturación (tipoAlbaranFiltro="facturacion") (REGLA 132).');
+    if (!dtContent132.includes('<Albaranes isTecnicoMode={true} tipoAlbaranFiltro="todos" />')) {
+      errors.push('CRÍTICO: DashboardTecnico.tsx debe abrir Albaranes unificados (tipoAlbaranFiltro="todos") (REGLA 132/149).');
     }
   }
 
@@ -2799,9 +2799,9 @@ if (fs.existsSync(pdfGenPath)) {
   if (fs.existsSync(dashTecPath146)) {
     const dtContent146 = fs.readFileSync(dashTecPath146, 'utf8');
     const reqIcons146 = [
-      '/calendario-icon.png',
+      '/calendario-icon.jpg',
       '/catalogo-icon.jpg',
-      '/partes-icon.webp',
+      '/partes-icon.jpg',
       '/partes-trabajo-icon.jpg',
       '/albaranes-icon.jpg',
       '/notas-icon.jpg',
@@ -2983,6 +2983,54 @@ if (fs.existsSync(pdfGenPath)) {
     const alb151 = fs.readFileSync(albPath149, 'utf8');
     if (!alb151.includes('porOrigen') || !alb151.includes('onEmbeddedSubmitFinal')) {
       errors.push('CRÍTICO: Albaranes.tsx debe mantener la deduplicación por origen (porOrigen) y el envío definitivo embebido (onEmbeddedSubmitFinal) (REGLA 151).');
+    }
+  }
+
+  // REGLA 152: Blindaje de Albarán en PartesTecnico, Botón Atrás Azul/Blanco e Iconos de Tablet
+  const ptTecPath152 = path.join(__dirname, '..', 'src', 'PartesTecnico.tsx');
+  if (fs.existsSync(ptTecPath152)) {
+    const pt152 = fs.readFileSync(ptTecPath152, 'utf8');
+    if (
+      !pt152.includes('generarAlbaranPDF') ||
+      !pt152.includes('pdfOptions.albaran') ||
+      !pt152.includes('Albarán de Revisión') ||
+      !pt152.includes('bg-blue-600 text-white')
+    ) {
+      errors.push('CRÍTICO: PartesTecnico.tsx debe incluir Albarán de Revisión en descarga PDF y botón Atrás en círculo azul con flecha blanca (REGLA 152).');
+    }
+  }
+  const buzonPath152 = path.join(__dirname, '..', 'src', 'Buzon.tsx');
+  const centrosPath152 = path.join(__dirname, '..', 'src', 'Centros.tsx');
+  if (fs.existsSync(buzonPath152) && fs.existsSync(centrosPath152)) {
+    const buz152 = fs.readFileSync(buzonPath152, 'utf8');
+    const cen152 = fs.readFileSync(centrosPath152, 'utf8');
+    if (!buz152.includes('bg-blue-600 text-white') || !cen152.includes('bg-blue-600 text-white')) {
+      errors.push('CRÍTICO: Buzon.tsx y Centros.tsx deben mantener el botón Atrás con círculo azul y flecha blanca (REGLA 152).');
+    }
+  }
+
+  // REGLA 153: Blindaje de PDF Presupuestos (Código+Foto, 7 cifras, salto de página), Vista Previa y Botones Inferiores
+  const pdfPath153 = path.join(__dirname, '..', 'src', 'pdfGenerator.ts');
+  if (fs.existsSync(pdfPath153)) {
+    const pdf153 = fs.readFileSync(pdfPath153, 'utf8');
+    if (
+      !pdf153.includes("rowPageBreak: 'avoid'") ||
+      !pdf153.includes('margin: { left: margen, right: margen, bottom: 24 }') ||
+      !pdf153.includes('cellWidth: 21') ||
+      !pdf153.includes('cellPadding = { top: 11.2, bottom: 1.8, left: 1, right: 1 }')
+    ) {
+      errors.push('CRÍTICO: pdfGenerator.ts debe mantener la columna única Código+Foto, Precio 21mm y rowPageBreak avoid + bottom 24 en presupuestos (REGLA 153).');
+    }
+  }
+  const presPath153 = path.join(__dirname, '..', 'src', 'Presupuestos.tsx');
+  if (fs.existsSync(presPath153)) {
+    const pres153 = fs.readFileSync(presPath153, 'utf8');
+    if (
+      !pres153.includes('Vista Previa del Documento (PDF)') ||
+      !pres153.includes('handleVistaPrevia') ||
+      !pres153.includes('botonesLineas')
+    ) {
+      errors.push('CRÍTICO: Presupuestos.tsx debe mantener Vista Previa PDF en primer lugar, columna de estados y botonesLineas duplicados debajo (REGLA 153).');
     }
   }
 

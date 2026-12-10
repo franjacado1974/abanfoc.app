@@ -2287,9 +2287,12 @@ const renderModals = () => {
                 setView('list');
               }
             }} 
-            className="flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900 mb-5 transition-colors"
+            className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-zinc-900 mb-5 transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Volver
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
+              <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
+            </span>
+            <span>Volver</span>
           </button>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
             <div>

@@ -7,10 +7,10 @@ import {
   FileText, Check, Download
 } from 'lucide-react';
 import { db, subscribePartes, subscribeCentroSistemas, subscribeClientes, subscribeCentros, updateParte, getEquiposInstalados } from './firebase';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { getPlantillas } from './plantillas';
 import { saveParteOfflineBundle, getParteOfflineBundle, getOfflineDiagnostics, type OfflineParteBundle } from './offlineDB';
-import { generarActaExtintoresPDF, generarCertificadoPDF } from './pdfGenerator';
+import { generarActaExtintoresPDF, generarAlbaranPDF, generarCertificadoPDF } from './pdfGenerator';
 import { generarReporteAnomaliasPDF } from './pdfReporteAnomaliasGenerator';
 import { useNavigate } from 'react-router-dom';
 import type { Parte, Centro, Cliente, CentroSistema } from './Centros';
@@ -102,7 +102,7 @@ export default function PartesTecnico({ loggedUser, onBack }: PartesTecnicoProps
   const [loadingAlertas, setLoadingAlertas] = useState(false);
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [parteSeleccionadoPdf, setParteSeleccionadoPdf] = useState<{ target: Parte; esAnterior: boolean } | null>(null);
-  const [pdfOptions, setPdfOptions] = useState({ acta: true, certificado: true, reporteAnomalias: false });
+  const [pdfOptions, setPdfOptions] = useState({ acta: true, certificado: true, albaran: true, reporteAnomalias: false });
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
   // Comprobar si una revisión ha sido realizada
@@ -150,7 +150,7 @@ export default function PartesTecnico({ loggedUser, onBack }: PartesTecnicoProps
       return;
     }
     setParteSeleccionadoPdf(info);
-    setPdfOptions({ acta: true, certificado: true, reporteAnomalias: false });
+    setPdfOptions({ acta: true, certificado: true, albaran: true, reporteAnomalias: false });
     setShowPdfModal(true);
   };
 
@@ -398,6 +398,80 @@ export default function PartesTecnico({ loggedUser, onBack }: PartesTecnicoProps
           tecnicoNombre,
           empresaSeleccionada,
           checklistItemsPorSistema
+        );
+      }
+
+      // 4. Generar Albarán de la Revisión si está seleccionado (incluyendo extras, firmas y empresa mantenedora)
+      if (pdfOptions.albaran) {
+        let numeroPedidoAlb = (parte as any).numeroPedido || '';
+        let itemsAlbaranGuardado: any[] | undefined = undefined;
+        let firmaClienteAlb = firmaCliente;
+        let firmaTecnicoAlb = firmaTecnico;
+        let nombreFirmanteAlb = nombreFirmante;
+        let numMantAlb = numeroMantenimiento;
+        let fechaAlb = parte.fechaCreacion;
+        let tituloAlb = parte.periodicidad ? `Revisión ${parte.periodicidad}` : 'ALBARÁN DE REVISIÓN';
+        let esSinValAlb = false;
+
+        try {
+          const albaranesCol = collection(db, 'albaranes');
+          let qAlb = query(albaranesCol, where('parteId', '==', parte.id));
+          let snapAlb = await getDocs(qAlb);
+          if (snapAlb.empty && (parte as any)._docId && (parte as any)._docId !== parte.id) {
+            qAlb = query(albaranesCol, where('parteId', '==', (parte as any)._docId));
+            snapAlb = await getDocs(qAlb);
+          }
+          let albData: any = null;
+          if (!snapAlb.empty) {
+            const docsData = snapAlb.docs.map(d => d.data());
+            albData = docsData.find(a => Array.isArray(a.items) && a.items.length > 0 && a.firmaCliente) ||
+              docsData.find(a => Array.isArray(a.items) && a.items.length > 0) ||
+              docsData[0];
+          } else {
+            const localAlbs = JSON.parse(localStorage.getItem('firecheck_db_albaranes') || '[]');
+            albData = localAlbs.find((a: any) =>
+              a.parteId === parte.id ||
+              ((parte as any)._docId && a.parteId === (parte as any)._docId) ||
+              ((parte as any).albaranId && a.id === (parte as any).albaranId)
+            );
+          }
+
+          if (albData) {
+            if (albData.numeroPedido && !numeroPedidoAlb) numeroPedidoAlb = albData.numeroPedido;
+            if (Array.isArray(albData.items) && albData.items.length > 0) {
+              itemsAlbaranGuardado = albData.items;
+            }
+            if (albData.firmaCliente) firmaClienteAlb = albData.firmaCliente;
+            if (albData.firmaTecnico) firmaTecnicoAlb = albData.firmaTecnico;
+            if (albData.nombreFirmante) nombreFirmanteAlb = albData.nombreFirmante;
+            if (albData.numeroMantenimiento) numMantAlb = albData.numeroMantenimiento;
+            if (albData.fechaCreacion) fechaAlb = albData.fechaCreacion;
+            if (albData.titulo) tituloAlb = albData.titulo;
+            const tieneImporte = (albData.items || []).some((it: any) => Number(it.precioUnidad) > 0 || Number(it.subtotal) > 0);
+            esSinValAlb = Boolean(albData.sinValorar) && !tieneImporte;
+          }
+        } catch (albErr) {
+          console.error('Error recuperando albarán del parte en PartesTecnico:', albErr);
+        }
+
+        await generarAlbaranPDF(
+          cliente,
+          centro,
+          equiposTodos,
+          numMantAlb,
+          tecnicoNombre,
+          firmaClienteAlb,
+          firmaTecnicoAlb,
+          nombreFirmanteAlb,
+          itemsAlbaranGuardado,
+          empresaSeleccionada,
+          false,
+          tituloAlb,
+          parte.periodicidad,
+          sistemasDelCentro,
+          numeroPedidoAlb,
+          fechaAlb,
+          esSinValAlb
         );
       }
 
@@ -791,9 +865,12 @@ export default function PartesTecnico({ loggedUser, onBack }: PartesTecnicoProps
         <div className="flex items-center gap-3 px-4 py-3">
           <button
             onClick={onBack}
-            className="p-2 -ml-1 text-zinc-500 hover:text-black transition-colors rounded-xl hover:bg-zinc-100"
+            className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-700 hover:text-slate-950 transition-colors px-2 py-1 rounded-xl hover:bg-slate-100 shrink-0 cursor-pointer"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs">
+              <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
+            </span>
+            <span>Atrás</span>
           </button>
           <div className="flex-1 min-w-0">
             <h1 className="text-base font-bold text-zinc-900">Partes de Revisión</h1>
@@ -1426,6 +1503,22 @@ export default function PartesTecnico({ loggedUser, onBack }: PartesTecnicoProps
                 </label>
 
                 <label className="flex items-center p-3 rounded-xl border border-zinc-200 hover:bg-zinc-50 cursor-pointer transition-colors">
+                  <div className={`w-5 h-5 rounded flex items-center justify-center mr-3 transition-colors ${pdfOptions.albaran ? 'bg-red-600 border-red-600' : 'border-2 border-zinc-300'}`}>
+                    {pdfOptions.albaran && <Check className="w-3.5 h-3.5 text-white" />}
+                  </div>
+                  <input 
+                    type="checkbox" 
+                    className="hidden"
+                    checked={pdfOptions.albaran}
+                    onChange={(e) => setPdfOptions(prev => ({ ...prev, albaran: e.target.checked }))}
+                  />
+                  <div>
+                    <span className="font-semibold text-xs sm:text-sm text-zinc-800 block">Albarán de Revisión</span>
+                    <span className="text-[10px] sm:text-[11px] text-zinc-400">Albarán oficial del parte con trabajos extra y firmas</span>
+                  </div>
+                </label>
+
+                <label className="flex items-center p-3 rounded-xl border border-zinc-200 hover:bg-zinc-50 cursor-pointer transition-colors">
                   <div className={`w-5 h-5 rounded flex items-center justify-center mr-3 transition-colors ${pdfOptions.reporteAnomalias ? 'bg-red-600 border-red-600' : 'border-2 border-zinc-300'}`}>
                     {pdfOptions.reporteAnomalias && <Check className="w-3.5 h-3.5 text-white" />}
                   </div>
@@ -1454,7 +1547,7 @@ export default function PartesTecnico({ loggedUser, onBack }: PartesTecnicoProps
                 <button
                   type="button"
                   onClick={confirmarDescargaPdf}
-                  disabled={isGeneratingPdf || (!pdfOptions.acta && !pdfOptions.certificado && !pdfOptions.reporteAnomalias)}
+                  disabled={isGeneratingPdf || (!pdfOptions.acta && !pdfOptions.certificado && !pdfOptions.albaran && !pdfOptions.reporteAnomalias)}
                   className="flex-1 py-2.5 px-3 rounded-xl font-bold text-xs bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 shadow-sm shadow-red-200 active:scale-95"
                 >
                   {isGeneratingPdf ? (

@@ -218,7 +218,15 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro, em
   const [sendCompleted, setSendCompleted] = useState(false);
   const [limiteAlbaranes, setLimiteAlbaranes] = useState<number | 'todos'>(10);
   const [accionesModalItem, setAccionesModalItem] = useState<Albaran | null>(null);
-  const [previewPdfModal, setPreviewPdfModal] = useState<{ albaran: Albaran; url: string } | null>(null);
+  const [previewPdfModal, setPreviewPdfModal] = useState<{
+    albaran: Albaran;
+    url: string;
+    empresa?: Empresa;
+    clienteNombre?: string;
+    centroNombre?: string;
+    tecnicoNombre?: string;
+    esSinVal?: boolean;
+  } | null>(null);
   const [loadingPreviewPdf, setLoadingPreviewPdf] = useState(false);
 
   const albaranesUnificados = useMemo(() => {
@@ -568,7 +576,18 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro, em
       if (previewPdfModal?.url?.startsWith('blob:')) {
         try { URL.revokeObjectURL(previewPdfModal.url); } catch { /* ignore */ }
       }
-      setPreviewPdfModal({ albaran: alb, url: blobUrl });
+      setPreviewPdfModal({
+        albaran: alb,
+        url: blobUrl,
+        empresa,
+        clienteNombre: (clienteParaPDF as any)?.nombre || 'Cliente',
+        centroNombre: (centroParaPDF as any)?.nombre || '',
+        tecnicoNombre,
+        esSinVal
+      });
+    } catch (err) {
+      console.error('Error al generar vista previa del albarán:', err);
+      alert('No se pudo generar la vista previa del PDF. Puedes intentar descargarlo directamente.');
     } finally {
       setLoadingPreviewPdf(false);
     }
@@ -1719,13 +1738,23 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro, em
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={previewPdfModal.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Abrir PDF</span>
+                  </a>
                   <button
                     type="button"
                     onClick={() => handleDescargarAlbaranPDF(previewPdfModal.albaran)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Descargar PDF</span>
+                    <span className="hidden sm:inline">Descargar PDF</span>
+                    <span className="sm:hidden">PDF</span>
                   </button>
                   <button
                     type="button"
@@ -1737,11 +1766,159 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro, em
                   </button>
                 </div>
               </div>
+              {/* Escritorio: visor PDF nativo en iframe */}
               <iframe
                 src={previewPdfModal.url}
                 title={`Vista previa albarán ${previewPdfModal.albaran.id}`}
-                className="w-full flex-1 border-0 bg-slate-100"
+                className="hidden lg:block w-full flex-1 border-0 bg-slate-100"
               />
+              {/* Móvil y Tablet: vista previa HTML completa del documento (Android/iOS no renderizan blob PDF en iframe) */}
+              <div className="lg:hidden flex-1 overflow-y-auto bg-slate-100 p-3 sm:p-5">
+                {(() => {
+                  const albPrev = previewPdfModal.albaran;
+                  const empPrev = previewPdfModal.empresa;
+                  const itemsPrev = albPrev.items || [];
+                  const baseImp = itemsPrev.reduce((acc, it) => acc + (Number(it.subtotal) || ((Number(it.cantidad) || 0) * (Number(it.precioUnidad) || 0) * (1 - (Number(it.descuento) || 0) / 100))), 0);
+                  const ivaImp = baseImp * 0.21;
+                  const totalImp = baseImp + ivaImp;
+                  return (
+                    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-5 max-w-2xl mx-auto">
+                      {/* Cabecera Empresa + Albarán */}
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-slate-100 pb-4">
+                        <div className="flex items-start gap-3">
+                          {empPrev?.logoUrl && (
+                            <img src={empPrev.logoUrl} alt={empPrev.nombre} className="h-12 w-auto max-w-[110px] object-contain rounded border border-slate-100 p-1 bg-white shrink-0" />
+                          )}
+                          <div className="text-xs text-slate-600 space-y-0.5">
+                            <p className="font-black text-sm text-slate-900">{empPrev?.nombre || 'Empresa mantenedora'}</p>
+                            {empPrev?.cif && <p>CIF: {empPrev.cif}</p>}
+                            {empPrev?.direccion && <p>{empPrev.direccion}</p>}
+                            {empPrev?.telefono && <p>Tel: {empPrev.telefono}</p>}
+                          </div>
+                        </div>
+                        <div className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs space-y-0.5">
+                          <p className="font-black text-slate-900 text-sm">ALBARÁN {albPrev.numeroMantenimiento || albPrev.id}</p>
+                          <p className="text-slate-600">Fecha: <span className="font-semibold text-slate-800">{new Date(albPrev.fechaCreacion).toLocaleDateString()}</span></p>
+                          {albPrev.numeroPedido && (
+                            <p className="text-slate-600">Nº Pedido: <span className="font-semibold text-slate-800">{albPrev.numeroPedido}</span></p>
+                          )}
+                          {albPrev.titulo && (
+                            <p className="text-slate-600">Trabajo: <span className="font-semibold text-slate-800">{albPrev.titulo}</span></p>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Cliente y Centro */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50/70 rounded-xl p-3 border border-slate-200/70">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase text-slate-400 block">Cliente</span>
+                          <span className="font-bold text-slate-900">{previewPdfModal.clienteNombre || 'Cliente'}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-bold uppercase text-slate-400 block">Centro / Instalación</span>
+                          <span className="font-bold text-slate-900">{previewPdfModal.centroNombre || '—'}</span>
+                        </div>
+                        {previewPdfModal.tecnicoNombre && (
+                          <div className="sm:col-span-2">
+                            <span className="text-[10px] font-bold uppercase text-slate-400 block">Técnico</span>
+                            <span className="font-semibold text-slate-800">{previewPdfModal.tecnicoNombre}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Líneas */}
+                      <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table className="w-full text-xs">
+                          <thead className="bg-slate-100 text-[10px] uppercase font-bold text-slate-600">
+                            <tr>
+                              <th className="px-2.5 py-2 text-center">Cant.</th>
+                              <th className="px-2.5 py-2 text-left">Concepto / Descripción</th>
+                              {!previewPdfModal.esSinVal && <th className="px-2.5 py-2 text-right">Importe</th>}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {itemsPrev.length === 0 ? (
+                              <tr>
+                                <td colSpan={previewPdfModal.esSinVal ? 2 : 3} className="px-3 py-4 text-center text-slate-400">
+                                  Sin líneas registradas
+                                </td>
+                              </tr>
+                            ) : (
+                              itemsPrev.map((it, idx) => {
+                                const cant = Number(it.cantidad) || 0;
+                                const precio = Number(it.precioUnidad) || 0;
+                                const dto = Number(it.descuento) || 0;
+                                const sub = Number(it.subtotal) || (cant * precio * (1 - dto / 100));
+                                return (
+                                  <tr key={idx}>
+                                    <td className="px-2.5 py-2 text-center font-bold text-slate-800 align-top">{cant}</td>
+                                    <td className="px-2.5 py-2 text-slate-800">
+                                      <p className="font-bold">{it.concepto || '—'}</p>
+                                      {it.descripcion && <p className="text-slate-500 text-[11px] mt-0.5">{it.descripcion}</p>}
+                                      {!previewPdfModal.esSinVal && (precio > 0 || dto > 0) && (
+                                        <p className="text-[10px] text-slate-400 mt-0.5">
+                                          P.Unit: {formatMoneda(precio)}{dto > 0 ? ` · Dto: ${dto}%` : ''}
+                                        </p>
+                                      )}
+                                    </td>
+                                    {!previewPdfModal.esSinVal && (
+                                      <td className="px-2.5 py-2 text-right font-bold text-slate-900 align-top whitespace-nowrap">
+                                        {formatMoneda(sub)}
+                                      </td>
+                                    )}
+                                  </tr>
+                                );
+                              })
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Totales */}
+                      {!previewPdfModal.esSinVal && (
+                        <div className="flex justify-end">
+                          <div className="w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
+                            <div className="flex justify-between text-slate-600">
+                              <span>Base Imponible:</span>
+                              <span className="font-semibold">{formatMoneda(baseImp)}</span>
+                            </div>
+                            <div className="flex justify-between text-slate-600">
+                              <span>IVA (21%):</span>
+                              <span className="font-semibold">{formatMoneda(ivaImp)}</span>
+                            </div>
+                            <div className="flex justify-between text-slate-950 font-black text-sm border-t border-slate-200 pt-1.5">
+                              <span>TOTAL:</span>
+                              <span>{formatMoneda(totalImp)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Firmas */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                        <div className="border border-slate-200 rounded-xl p-2.5 text-center bg-slate-50/40">
+                          <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
+                            Firma Cliente{albPrev.nombreFirmante ? ` (${albPrev.nombreFirmante})` : ''}
+                          </span>
+                          {isFirmaValida(albPrev.firmaCliente) ? (
+                            <img src={albPrev.firmaCliente} alt="Firma Cliente" className="h-20 mx-auto object-contain" />
+                          ) : (
+                            <p className="text-[11px] text-slate-400 py-6">Sin firma</p>
+                          )}
+                        </div>
+                        <div className="border border-slate-200 rounded-xl p-2.5 text-center bg-slate-50/40">
+                          <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Firma Técnico</span>
+                          {isFirmaValida(albPrev.firmaTecnico) ? (
+                            <img src={albPrev.firmaTecnico} alt="Firma Técnico" className="h-20 mx-auto object-contain" />
+                          ) : (
+                            <p className="text-[11px] text-slate-400 py-6">Sin firma</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
             </div>
           </div>
         )}
@@ -1809,9 +1986,12 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro, em
                 setEditingId(null);
               }
             }}
-            className="flex items-center gap-2 text-sm font-medium text-zinc-500 hover:text-black transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-black transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" /> {onEmbeddedCancel ? 'Volver al parte' : 'Volver al registro'}
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
+              <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
+            </span>
+            <span>{onEmbeddedCancel ? 'Volver al parte' : 'Volver al registro'}</span>
           </button>
         </div>
 

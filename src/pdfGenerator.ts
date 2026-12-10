@@ -7088,9 +7088,6 @@ export const generarPresupuestoPDF = async (
     await reportProgress(70, 'Preparando partidas y capítulos...');
   }
 
-  const tieneAlgunaFoto = Object.keys(imagenesCargadas).length > 0;
-  const colFotoWidth = tieneAlgunaFoto ? 7 : 0;
-
   const isCapitulo = (lin?: any) => {
     if (!lin) return false;
     if (lin.tipo === 'capitulo') return true;
@@ -7110,14 +7107,12 @@ export const generarPresupuestoPDF = async (
       const capTexto = capDesc ? `${capTitulo}\n${capDesc}` : capTitulo;
       if (esSinValorar) {
         return [
-          '', // Columna para imagen
           '', // Código vacío en filas de capítulo
           capTexto, // Título y descripción opcional del capítulo
           ''  // Unidades
         ];
       }
       return [
-        '', // Columna para imagen
         '', // Código vacío en filas de capítulo
         capTexto, // Título y descripción opcional del capítulo
         '', // Precio
@@ -7137,16 +7132,14 @@ export const generarPresupuestoPDF = async (
 
     if (esSinValorar) {
       return [
-        '', // Columna para imagen (si existe)
-        l.codigo || '-', // Código del artículo
+        l.codigo || '-', // Código del artículo (imagen arriba si existe)
         textoArticulo, // Artículo
         String(l.cantidad || 1) // Unidades
       ];
     }
 
     return [
-      '', // Columna para imagen (si existe)
-      l.codigo || '-', // Código del artículo
+      l.codigo || '-', // Código del artículo (imagen arriba si existe)
       textoArticulo, // Artículo: Familia en negrita arriba + Descripción debajo
       formatM(l.precioUnidad || 0), // Precio
       String(l.cantidad || 1), // Unidades
@@ -7156,34 +7149,30 @@ export const generarPresupuestoPDF = async (
 
   const tableHead = esSinValorar
     ? [[
-        '', // Espacio para foto
-        'Código',
+        { content: 'Código', styles: { halign: 'center' } },
         'Artículo',
         { content: 'Und.', styles: { halign: 'center' } }
       ]]
     : [[
-        '', // Espacio para foto
-        'Código',
+        { content: 'Código', styles: { halign: 'center' } },
         'Artículo',
         { content: 'Precio', styles: { halign: 'right' } },
-        'Und.',
+        { content: 'Und.', styles: { halign: 'center' } },
         { content: 'Subtotal', styles: { halign: 'right' } }
       ]];
 
   const tableColumnStyles = esSinValorar
     ? {
-        0: { cellWidth: colFotoWidth, halign: 'center', cellPadding: { left: 1, right: 1 } },
-        1: { cellWidth: 20, halign: 'left', fontStyle: 'bold', fontSize: 6.5, textColor: [110, 115, 125], cellPadding: { left: 1, right: 1 } },
-        2: { cellWidth: 'auto', halign: 'left', cellPadding: { top: 2.2, bottom: 2.2, left: 1.5, right: 1 } },
-        3: { cellWidth: 15, halign: 'center', cellPadding: { left: 1, right: 1 } }
+        0: { cellWidth: 16, halign: 'center', fontStyle: 'bold', fontSize: 6.5, textColor: [110, 115, 125], cellPadding: { top: 2.2, bottom: 2.2, left: 1, right: 1 } },
+        1: { cellWidth: 'auto', halign: 'left', cellPadding: { top: 2.2, bottom: 2.2, left: 1.5, right: 1 } },
+        2: { cellWidth: 15, halign: 'center', cellPadding: { left: 1, right: 1 } }
       }
     : {
-        0: { cellWidth: colFotoWidth, halign: 'center', cellPadding: { left: 1, right: 1 } },
-        1: { cellWidth: 16, halign: 'left', fontStyle: 'bold', fontSize: 6.5, textColor: [110, 115, 125], cellPadding: { left: 1, right: 1 } },
-        2: { cellWidth: 'auto', halign: 'left', cellPadding: { top: 2.2, bottom: 2.2, left: 1.5, right: 1 } },
-        3: { cellWidth: 15, halign: 'right', textColor: [0, 0, 0], fontStyle: 'normal', cellPadding: { left: 1, right: 1.5 } },
-        4: { cellWidth: 11, halign: 'center', cellPadding: { left: 1, right: 1 } },
-        5: { cellWidth: 19, halign: 'right', textColor: [0, 0, 0], fontStyle: 'normal', cellPadding: { left: 1, right: 2 } }
+        0: { cellWidth: 15, halign: 'center', fontStyle: 'bold', fontSize: 6.5, textColor: [110, 115, 125], cellPadding: { top: 2.2, bottom: 2.2, left: 1, right: 1 } },
+        1: { cellWidth: 'auto', halign: 'left', cellPadding: { top: 2.2, bottom: 2.2, left: 1.5, right: 1 } },
+        2: { cellWidth: 21, halign: 'right', textColor: [0, 0, 0], fontStyle: 'normal', cellPadding: { left: 1, right: 1.5 } },
+        3: { cellWidth: 10.5, halign: 'center', cellPadding: { left: 1, right: 1 } },
+        4: { cellWidth: 22, halign: 'right', textColor: [0, 0, 0], fontStyle: 'normal', cellPadding: { left: 1, right: 2 } }
       };
 
   await reportProgress(82, 'Maquetando tabla y totales...');
@@ -7214,7 +7203,8 @@ export const generarPresupuestoPDF = async (
     alternateRowStyles: {
       fillColor: [255, 255, 255], // Sin alternancia de color
     },
-    margin: { left: margen, right: margen },
+    rowPageBreak: 'avoid',
+    margin: { left: margen, right: margen, bottom: 24 },
     columnStyles: tableColumnStyles as any,
     didParseCell: (data: any) => {
       const linea = (presupuesto.lineas || [])[data.row.index];
@@ -7222,52 +7212,58 @@ export const generarPresupuestoPDF = async (
         data.cell.styles.fillColor = [246, 249, 255]; // Fondo azul muy suave
         data.cell.styles.fontStyle = 'bold';
         data.cell.styles.textColor = [59, 98, 173]; // Azul suave en negrita
-        if (data.column.index === 1) {
+        if (data.column.index === 0) {
           data.cell.styles.fontSize = 6.8;
           data.cell.styles.fontStyle = 'bold';
           data.cell.styles.textColor = [59, 98, 173];
         }
-        if (data.column.index === 2) {
+        if (data.column.index === 1) {
           // Usar 8pt negrita en didParseCell para que autoTable reserve la altura real de todas las líneas del capítulo
           data.cell.styles.fontSize = 8;
           data.cell.styles.fontStyle = 'bold';
           data.cell.styles.textColor = [59, 98, 173];
         }
-        if (!esSinValorar && data.column.index === 5) {
+        if (!esSinValorar && data.column.index === 4) {
           data.cell.styles.textColor = [59, 98, 173];
         }
         return;
       }
-      if (data.section === 'body' && data.column.index === 2) {
+      if (data.section === 'body' && data.column.index === 0 && imagenesCargadas[data.row.index]) {
+        // Reservar espacio arriba para imagen (8.5x8.5 mm) y mostrar el código justo debajo con pequeña separación
+        data.cell.styles.cellPadding = { top: 11.2, bottom: 1.8, left: 1, right: 1 };
+        data.cell.styles.halign = 'center';
+        data.cell.styles.valign = 'top';
+        data.cell.styles.minCellHeight = 14.5;
+      }
+      if (data.section === 'body' && data.column.index === 1) {
         data.cell.styles.fontSize = 7.5;
       }
     },
     willDrawCell: (data: any) => {
       const linea = (presupuesto.lineas || [])[data.row.index];
       if (data.section === 'body' && isCapitulo(linea)) {
-        if (data.column.index === 2 && (linea.descripcion || '').trim()) {
+        if (data.column.index === 1 && (linea.descripcion || '').trim()) {
           data.cell._savedCapText = data.cell.text;
           data.cell.text = [];
         }
         return;
       }
       // Guardar líneas calculadas por autoTable y limpiar para dibujar con tipografía mixta (negrita/normal)
-      if (data.section === 'body' && data.column.index === 2) {
+      if (data.section === 'body' && data.column.index === 1) {
         data.cell._savedText = data.cell.text;
         data.cell.text = [];
       }
     },
     didDrawCell: (data: any) => {
-      if (data.section === 'body' && data.column.index === 0 && colFotoWidth > 0) {
+      if (data.section === 'body' && data.column.index === 0) {
         const rowIndex = data.row.index;
         const imgBase64 = imagenesCargadas[rowIndex];
         if (imgBase64) {
           try {
             const props = doc.getImageProperties(imgBase64);
             const cellW = data.cell.width;
-            const cellH = data.cell.height;
-            // Tamaño uniforme y estilizado para fotos de artículos (caja fija de 6 x 6 mm para fila de 9 mm)
-            const targetDim = 6;
+            // Imagen más grande (8.5 x 8.5 mm) arriba centrada, con el código debajo
+            const targetDim = 8.5;
             const ratio = (props.width && props.height) ? (props.width / props.height) : 1;
 
             let finalW = targetDim;
@@ -7278,7 +7274,7 @@ export const generarPresupuestoPDF = async (
             }
 
             const posX = data.cell.x + (cellW - finalW) / 2;
-            const posY = data.cell.y + (cellH - finalH) / 2;
+            const posY = data.cell.y + 1.4 + (targetDim - finalH) / 2;
             doc.addImage(imgBase64, 'PNG', posX, posY, finalW, finalH);
           } catch (e) {
             console.error('Error dibujando foto artículo:', e);
@@ -7287,7 +7283,7 @@ export const generarPresupuestoPDF = async (
       }
 
       // Renderizar Celda de Capítulo con descripción: Título en azul negrita (mayúsculas) + Descripción debajo en azul normal (mayúsculas y minúsculas)
-      if (data.section === 'body' && data.column.index === 2 && data.cell._savedCapText) {
+      if (data.section === 'body' && data.column.index === 1 && data.cell._savedCapText) {
         const cell = data.cell;
         const lineaCap = (presupuesto.lineas || [])[data.row.index];
         const leftPad = typeof cell.padding === 'function' ? cell.padding('left') : 2;
@@ -7329,7 +7325,7 @@ export const generarPresupuestoPDF = async (
       }
 
       // Renderizar Celda de Artículo: Familia en Negrita y Descripción debajo en normal (mismo tamaño 7.5pt)
-      if (data.section === 'body' && data.column.index === 2 && data.cell._savedText) {
+      if (data.section === 'body' && data.column.index === 1 && data.cell._savedText) {
         const cell = data.cell;
         const lineaArt = (presupuesto.lineas || [])[data.row.index];
         const leftPad = typeof cell.padding === 'function' ? cell.padding('left') : 2;

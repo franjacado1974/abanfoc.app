@@ -2015,3 +2015,31 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
   - `RevisionChecklist.tsx` limpia cualquier albarán previo del mismo `parteId` antes de guardar el `albaranUnificado` definitivo y vincula `albaranId` al parte.
   - `Albaranes.tsx` deduplica por origen (`parteId` / `reparacionId` / `instalacionId` / `urgenciaId`) en `albaranesUnificados` conservando el registro más completo/reciente.
   - `Partes.tsx` al descargar documentos de la revisión (`albaranSinValorar` y `albaranValorado`) recupera los `items` completos del albarán guardado (`itemsAlbaranGuardado`, incluyendo revisión + extras añadidos), sus firmas, nº de mantenimiento, nº de pedido y fecha, para que coincida exactamente con el correo y el listado.
+
+
+---
+
+## REGLA 152 — Blindaje de Vista Tablet: Albarán en Descarga de Partes, Lista Única de Albaranes, Botón Atrás Azul/Blanco e Iconos (`PartesTecnico.tsx`, `DashboardTecnico.tsx`, `PartesTrabajoOperaciones.tsx`, `Albaranes.tsx`, `Centros.tsx`, `Buzon.tsx`)
+- **Descarga de Albarán de Revisión en Vista Técnico (`PartesTecnico.tsx`)**:
+  - El modal de descarga PDF en tablet (`showPdfModal`) incluye obligatoriamente la casilla **`Albarán de Revisión`** (`pdfOptions.albaran`) junto a *Acta de Revisión*, *Certificado* y *Reporte de Anomalías*.
+  - `confirmarDescargaPdf` recupera el albarán único del parte desde Firestore/localStorage (con sus `items` completos incluyendo extras añadidos, firmas, nº de mantenimiento, nº de pedido, fecha y logotipo de `empresaSeleccionada`) y genera el PDF con `generarAlbaranPDF`.
+- **Lista Única de Albaranes en Dispositivos Móviles (`DashboardTecnico.tsx`)**:
+  - Tanto la vista `currentView === 'albaranes'` como sus rutas (`/albaranes`, `/albaranes-revision`, `/albaranes-trabajo`) renderizan `<Albaranes isTecnicoMode={true} tipoAlbaranFiltro="todos" />` para mostrar exactamente la misma lista unificada que **Documentos / Albaranes**.
+- **Botón Volver Atrás con Círculo Azul y Flecha Blanca**:
+  - Se mantiene el botón de retroceso `bg-blue-600 text-white` con `<ArrowLeft className="w-4 h-4 stroke-[2.75]" />` en `PartesTecnico.tsx`, `DashboardTecnico.tsx` (Albaranes, Catálogo, Centros, Notas, Calendario), `PartesTrabajoOperaciones.tsx` (cabecera y submenús), `Albaranes.tsx` (formulario), `Centros.tsx` (Sistemas del Centro) y `Buzon.tsx` (cabecera y submenú).
+- **Iconos Circulares en `public/`**:
+  - Se mantienen los iconos actualizados en `public/`: `catalogo-icon.jpg`, `partes-trabajo-icon.jpg`, `calendario-icon.jpg`, `albaranes-icon.jpg`, `centros-icon.jpg`, `buzon-icon.jpg`, `notas-icon.jpg` y `partes-icon.jpg`.
+
+
+---
+
+## REGLA 153 — Blindaje de Presupuestos (PDF Código/Precios/Salto de Página, Vista Previa y Botones Inferiores) y Vista Previa Móvil de Albaranes
+- **PDF de Presupuestos (`src/pdfGenerator.ts` — `generarPresupuestoPDF`)**:
+  - Columna única **`Código`** (`cellWidth: 15` valorado / `16` sin valorar): si la línea tiene foto, dibuja la imagen (`8.5 x 8.5 mm`) centrada arriba y el código justo debajo (`valign: 'top'`, `cellPadding.top: 11.2`, `minCellHeight: 14.5`).
+  - Columnas **`Precio`** (`cellWidth: 21`) y **`Subtotal`** (`cellWidth: 22`) dimensionadas para importes de hasta 7 cifras en una sola línea.
+  - **`rowPageBreak: 'avoid'`** y **`margin: { left: margen, right: margen, bottom: 24 }`** obligatorios para evitar que artículos multilínea pisen el pie de página legal RGPD (`pageHeight - 16`).
+- **Módulo Presupuestos (`src/Presupuestos.tsx`)**:
+  - Modal de acciones (`presupuestoParaAcciones`) en 2 columnas: acciones a la izquierda con **`Vista Previa del Documento (PDF)`** en primer lugar (`handleVistaPrevia` + `previewPdfModal`), y **`Cambiar estado del presupuesto`** en columna lateral derecha.
+  - Botones **`Añadir capítulo`**, **`Añadir artículo`**, **`Añadir servicio`** y **`Crear artículo`** (`botonesLineas`) visibles tanto arriba como debajo de la última línea de artículos.
+- **Vista Previa Móvil de Albaranes (`src/Albaranes.tsx`)**:
+  - `previewPdfModal` mantiene `<iframe>` en escritorio (`hidden lg:block`) y renderiza vista previa HTML completa + botón **Abrir PDF** en móvil/tablet (`lg:hidden`).

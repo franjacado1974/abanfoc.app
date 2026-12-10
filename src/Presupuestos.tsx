@@ -104,6 +104,8 @@ export default function Presupuestos() {
   const [confirmCloseAcciones, setConfirmCloseAcciones] = useState(false);
   const [presupuestoParaAdjuntos, setPresupuestoParaAdjuntos] = useState<Presupuesto | null>(null);
   const [pdfDownloadProgress, setPdfDownloadProgress] = useState<{ active: boolean; percent: number; stage: string; codigo: string } | null>(null);
+  const [previewPdfModal, setPreviewPdfModal] = useState<{ presupuesto: Presupuesto; url: string } | null>(null);
+  const [loadingPreviewPdf, setLoadingPreviewPdf] = useState(false);
   const [catalogoSearch, setCatalogoSearch] = useState('');
   const [limitePresupuestos, setLimitePresupuestos] = useState<number | 'todos'>(10);
 
@@ -1368,6 +1370,76 @@ export default function Presupuestos() {
     }
   };
 
+  const construirPayloadPresupuestoPDF = (p: Presupuesto) => {
+    let empresaSeleccionada: any = undefined;
+    const empId = (p as any).empresaId || centros.find(c => (c as any)._docId === (p as any).centroId || c.id === (p as any).centroId)?.empresaId;
+    if (empId) {
+      empresaSeleccionada = empresas.find(e => (e as any)._docId === empId || (e as any).id === empId || ((e as any).nombre && typeof (e as any).nombre === 'string' && (e as any).nombre.trim().toLowerCase() === empId.trim().toLowerCase()));
+    }
+    const clienteObj =
+      allClientesParaPresupuesto.find(c => (c as any)._docId === p.clienteId || c.id === p.clienteId) ||
+      allClientesParaPresupuesto.find(c => c.nombre && c.nombre === p.nombreCliente);
+    const payload = {
+      titulo: p.titulo,
+      numeroPresupuesto: p.numeroPresupuesto,
+      nombreCliente: p.nombreCliente || clienteObj?.nombre || 'Cliente',
+      cliente: clienteObj,
+      fechaCreacion: p.fechaCreacion,
+      fechaValidez: p.fechaValidez,
+      estado: p.estado,
+      lineas: p.lineas.map(l => ({
+        tipo: l.tipo,
+        capitulo: l.capitulo,
+        capituloId: l.capituloId,
+        familia: l.familia,
+        concepto: l.concepto,
+        descripcion: l.descripcion,
+        codigo: l.codigo,
+        fotoUrl: l.fotoUrl,
+        cantidad: l.cantidad,
+        precioUnidad: l.precioUnidad,
+        subtotal: l.subtotal,
+      })),
+      subtotal: p.subtotal,
+      descuentoPorcentaje: p.descuentoPorcentaje,
+      descuentoImporte: p.descuentoImporte,
+      iva: p.iva,
+      total: p.total,
+      notas: p.notas,
+      firmaCliente: p.seguimiento?.firmado,
+    };
+    return { payload, empresaSeleccionada };
+  };
+
+  const cerrarPreviewPdf = () => {
+    if (previewPdfModal?.url?.startsWith('blob:')) {
+      try { URL.revokeObjectURL(previewPdfModal.url); } catch { /* ignore */ }
+    }
+    setPreviewPdfModal(null);
+  };
+
+  // Vista previa PDF sin descargar
+  const handleVistaPrevia = async (p: Presupuesto) => {
+    if (loadingPreviewPdf || pdfDownloadProgress?.active) return;
+    setLoadingPreviewPdf(true);
+    try {
+      const { payload, empresaSeleccionada } = construirPayloadPresupuestoPDF(p);
+      const blob = await generarPresupuestoPDF({ ...payload, returnBlob: true }, empresaSeleccionada);
+      if (blob instanceof Blob) {
+        const blobUrl = URL.createObjectURL(blob);
+        if (previewPdfModal?.url?.startsWith('blob:')) {
+          try { URL.revokeObjectURL(previewPdfModal.url); } catch { /* ignore */ }
+        }
+        setPreviewPdfModal({ presupuesto: p, url: blobUrl });
+      }
+    } catch (err) {
+      console.error('Error al generar vista previa del presupuesto:', err);
+      alert('No se pudo generar la vista previa del presupuesto.');
+    } finally {
+      setLoadingPreviewPdf(false);
+    }
+  };
+
   // Descargar PDF
   const handleDescargar = async (p: Presupuesto) => {
     if (pdfDownloadProgress?.active) return;
@@ -1375,43 +1447,8 @@ export default function Presupuestos() {
     setPdfDownloadProgress({ active: true, percent: 5, stage: 'Iniciando generación de PDF...', codigo });
 
     try {
-      let empresaSeleccionada: any = undefined;
-      const empId = (p as any).empresaId || centros.find(c => (c as any)._docId === (p as any).centroId || c.id === (p as any).centroId)?.empresaId;
-      if (empId) {
-        empresaSeleccionada = empresas.find(e => (e as any)._docId === empId || (e as any).id === empId || ((e as any).nombre && typeof (e as any).nombre === 'string' && (e as any).nombre.trim().toLowerCase() === empId.trim().toLowerCase()));
-      }
-      const clienteObj =
-        allClientesParaPresupuesto.find(c => (c as any)._docId === p.clienteId || c.id === p.clienteId) ||
-        allClientesParaPresupuesto.find(c => c.nombre && c.nombre === p.nombreCliente);
-      await generarPresupuestoPDF({
-        titulo: p.titulo,
-        numeroPresupuesto: p.numeroPresupuesto,
-        nombreCliente: p.nombreCliente || clienteObj?.nombre || 'Cliente',
-        cliente: clienteObj,
-        fechaCreacion: p.fechaCreacion,
-        fechaValidez: p.fechaValidez,
-        estado: p.estado,
-        lineas: p.lineas.map(l => ({
-          tipo: l.tipo,
-          capitulo: l.capitulo,
-          capituloId: l.capituloId,
-          familia: l.familia,
-          concepto: l.concepto,
-          descripcion: l.descripcion,
-          codigo: l.codigo,
-          fotoUrl: l.fotoUrl,
-          cantidad: l.cantidad,
-          precioUnidad: l.precioUnidad,
-          subtotal: l.subtotal,
-        })),
-        subtotal: p.subtotal,
-        descuentoPorcentaje: p.descuentoPorcentaje,
-        descuentoImporte: p.descuentoImporte,
-        iva: p.iva,
-        total: p.total,
-        notas: p.notas,
-        firmaCliente: p.seguimiento?.firmado,
-      }, empresaSeleccionada, (percent, stage) => {
+      const { payload, empresaSeleccionada } = construirPayloadPresupuestoPDF(p);
+      await generarPresupuestoPDF(payload, empresaSeleccionada, (percent, stage) => {
         setPdfDownloadProgress({
           active: true,
           percent,
@@ -2222,10 +2259,9 @@ export default function Presupuestos() {
               </div>
 
               {/* Líneas del presupuesto */}
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xs font-bold text-zinc-500 uppercase">Líneas del presupuesto</h3>
-                  <div className="flex items-center gap-2">
+              {(() => {
+                const botonesLineas = (
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={handleAddCapitulo}
@@ -2234,10 +2270,10 @@ export default function Presupuestos() {
                     >
                       <Layers className="w-3.5 h-3.5 text-amber-800" /> Añadir capítulo
                     </button>
-                    <button onClick={() => { setTargetCapituloId(null); setShowCatalogo('articulo'); }} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-zinc-600 bg-zinc-100 hover:bg-zinc-200 rounded-xl transition-colors cursor-pointer">
+                    <button type="button" onClick={() => { setTargetCapituloId(null); setShowCatalogo('articulo'); }} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-zinc-600 bg-zinc-100 hover:bg-zinc-200 rounded-xl transition-colors cursor-pointer">
                       <Package className="w-3.5 h-3.5" /> Añadir artículo
                     </button>
-                    <button onClick={() => { setTargetCapituloId(null); setShowCatalogo('servicio'); }} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-zinc-600 bg-zinc-100 hover:bg-zinc-200 rounded-xl transition-colors cursor-pointer">
+                    <button type="button" onClick={() => { setTargetCapituloId(null); setShowCatalogo('servicio'); }} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-zinc-600 bg-zinc-100 hover:bg-zinc-200 rounded-xl transition-colors cursor-pointer">
                       <Wrench className="w-3.5 h-3.5" /> Añadir servicio
                     </button>
                     <button
@@ -2249,6 +2285,12 @@ export default function Presupuestos() {
                       <Plus className="w-3.5 h-3.5" /> Crear artículo
                     </button>
                   </div>
+                );
+                return (
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h3 className="text-xs font-bold text-zinc-500 uppercase">Líneas del presupuesto</h3>
+                  {botonesLineas}
                 </div>
 
                 {/* Tabla de líneas */}
@@ -2567,6 +2609,12 @@ export default function Presupuestos() {
                   </div>
                 )}
 
+                {formLineas.length > 0 && (
+                  <div className="flex items-center justify-end mb-3 pt-1">
+                    {botonesLineas}
+                  </div>
+                )}
+
                 {/* Previsualización del descuento bajo todos los artículos */}
                 {formDescuento > 0 && (
                   <div className="border-y-2 border-zinc-200 py-2 px-3 mb-3 bg-red-50/40 flex items-center justify-between text-xs font-bold text-red-600 rounded-lg">
@@ -2639,6 +2687,8 @@ export default function Presupuestos() {
                   </div>
                 </div>
               </div>
+              );
+              })()}
 
               {/* IVA / Impuestos */}
               <div className="bg-zinc-50 rounded-xl p-4 border border-zinc-200">
@@ -3762,8 +3812,35 @@ export default function Presupuestos() {
               </button>
             </div>
 
-            {/* Opciones de Acción con descripción debajo */}
-            <div className="p-5 overflow-y-auto space-y-2.5">
+            {/* Cuerpo en 2 columnas: Acciones a la izquierda + Estados a la derecha */}
+            <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12">
+              <div className="lg:col-span-8 p-5 space-y-2.5">
+              {/* 0. Vista Previa del Documento (PDF) */}
+              <button
+                type="button"
+                disabled={loadingPreviewPdf || !!pdfDownloadProgress?.active}
+                onClick={() => {
+                  handleVistaPrevia(presupuestoParaAcciones);
+                }}
+                className="w-full text-left p-3.5 rounded-2xl border border-zinc-200/80 hover:border-indigo-400 bg-white hover:bg-indigo-50/40 transition-all flex items-start gap-3.5 group cursor-pointer shadow-xs hover:shadow disabled:opacity-60 disabled:cursor-wait"
+              >
+                <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  {loadingPreviewPdf ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <Eye className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-zinc-900 group-hover:text-indigo-900 transition-colors">
+                    {loadingPreviewPdf ? 'Generando vista previa...' : 'Vista Previa del Documento (PDF)'}
+                  </p>
+                  <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">
+                    Previsualizar el presupuesto completo en pantalla sin necesidad de descargarlo.
+                  </p>
+                </div>
+              </button>
+
               {/* 1. Editar Presupuesto */}
               <button
                 type="button"
@@ -3985,53 +4062,115 @@ export default function Presupuestos() {
                   </p>
                 </div>
               </button>
-            </div>
+              </div>
 
-            {/* Pie de la ventana modal: Diferentes opciones de estado */}
-            <div className="px-6 py-4 bg-zinc-50/90 border-t border-zinc-200/80 shrink-0">
-              <p className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider mb-2.5">
-                Cambiar estado del presupuesto:
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                {ESTADOS.map(e => {
-                  const Icono = e.icono;
-                  const esActivo = presupuestoParaAcciones.estado === e.valor;
-                  return (
-                    <button
-                      key={e.valor}
-                      type="button"
-                      onClick={async () => {
-                        const p = presupuestoParaAcciones;
-                        if (e.valor === 'Aprobado') {
-                          setConfirmCloseAcciones(false);
-                          setPresupuestoParaAcciones(null);
-                          setPresupuestoParaAceptar(p);
-                          setTipoTrabajoSeleccionado((p.tipoTrabajo as any) || 'Reparación');
-                          return;
-                        }
-                        if (e.valor === 'Enviado') {
-                          setConfirmCloseAcciones(false);
-                          setPresupuestoParaAcciones(null);
-                          handleAbrirModalEnvio(p);
-                          return;
-                        }
-                        await handleCambiarEstado(p, e.valor);
-                        setPresupuestoParaAcciones(prev => prev ? { ...prev, estado: e.valor } : null);
-                      }}
-                      className={`flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-[11px] font-bold transition-all border cursor-pointer text-center leading-tight ${
-                        esActivo
-                          ? `${e.bg} ${e.color} border-current ring-2 ring-offset-1 ring-zinc-300 shadow-sm scale-[1.02]`
-                          : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100 hover:text-zinc-900'
-                      }`}
-                    >
-                      <Icono className="w-3.5 h-3.5 shrink-0" />
-                      <span>{e.etiqueta}</span>
-                      {esActivo && <Check className="w-3.5 h-3.5 ml-0.5 stroke-[3] shrink-0" />}
-                    </button>
-                  );
-                })}
+              {/* Columna derecha: Opciones de estado del presupuesto */}
+              <div className="lg:col-span-4 p-5 bg-zinc-50/90 border-t lg:border-t-0 lg:border-l border-zinc-200/80 flex flex-col">
+                <p className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider mb-3">
+                  Cambiar estado del presupuesto:
+                </p>
+                <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
+                  {ESTADOS.map(e => {
+                    const Icono = e.icono;
+                    const esActivo = presupuestoParaAcciones.estado === e.valor;
+                    return (
+                      <button
+                        key={e.valor}
+                        type="button"
+                        onClick={async () => {
+                          const p = presupuestoParaAcciones;
+                          if (e.valor === 'Aprobado') {
+                            setConfirmCloseAcciones(false);
+                            setPresupuestoParaAcciones(null);
+                            setPresupuestoParaAceptar(p);
+                            setTipoTrabajoSeleccionado((p.tipoTrabajo as any) || 'Reparación');
+                            return;
+                          }
+                          if (e.valor === 'Enviado') {
+                            setConfirmCloseAcciones(false);
+                            setPresupuestoParaAcciones(null);
+                            handleAbrirModalEnvio(p);
+                            return;
+                          }
+                          await handleCambiarEstado(p, e.valor);
+                          setPresupuestoParaAcciones(prev => prev ? { ...prev, estado: e.valor } : null);
+                        }}
+                        className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all border cursor-pointer text-left leading-tight ${
+                          esActivo
+                            ? `${e.bg} ${e.color} border-current ring-2 ring-offset-1 ring-zinc-300 shadow-sm scale-[1.01]`
+                            : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100 hover:text-zinc-900'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          <Icono className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{e.etiqueta}</span>
+                        </span>
+                        {esActivo && <Check className="w-3.5 h-3.5 stroke-[3] shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DE VISTA PREVIA DEL PDF DEL PRESUPUESTO */}
+      {previewPdfModal && (
+        <div
+          onClick={cerrarPreviewPdf}
+          className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 z-[310] animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl w-full max-w-5xl h-[90vh] shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
+          >
+            <div className="px-4 sm:px-6 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <Eye className="w-4 h-4 text-indigo-400 shrink-0" />
+                  <h3 className="text-sm sm:text-base font-bold truncate">
+                    Vista Previa — {formatCodigoPresupuesto(previewPdfModal.presupuesto.numeroPresupuesto, previewPdfModal.presupuesto.id)}
+                  </h3>
+                </div>
+                <p className="text-[11px] text-slate-300 truncate mt-0.5">
+                  {previewPdfModal.presupuesto.nombreCliente || 'Cliente'} · {previewPdfModal.presupuesto.titulo}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={previewPdfModal.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Abrir PDF</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleDescargar(previewPdfModal.presupuesto)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Descargar PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={cerrarPreviewPdf}
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                  title="Cerrar vista previa"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+            <iframe
+              src={previewPdfModal.url}
+              title={`Vista previa presupuesto ${previewPdfModal.presupuesto.id}`}
+              className="w-full flex-1 border-0 bg-slate-100"
+            />
           </div>
         </div>
       )}
