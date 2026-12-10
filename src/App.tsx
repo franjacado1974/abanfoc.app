@@ -10,6 +10,7 @@ import Loader from './components/Loader';
 import DashboardTecnico from './DashboardTecnico';
 import Clientes from './Clientes';
 import ClientesPotenciales from './ClientesPotenciales';
+import CentrosPotenciales from './CentrosPotenciales';
 import Centros from './Centros';
 import ClientesCentros from './ClientesCentros';
 import Presupuestos from './Presupuestos';
@@ -113,6 +114,7 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
   const [successData, setSuccessData] = useState<{ tipo: 'entrada' | 'salida'; hora: string; usuario: string } | null>(null);
   const [offlineWarning, setOfflineWarning] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const esNavidad = currentTime.getMonth() === 11 || (currentTime.getMonth() === 0 && currentTime.getDate() <= 6);
 
   // Suscribirse a la lista de usuarios para el selector de horario
   useEffect(() => {
@@ -308,7 +310,11 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
           </div>
 
           <div className="flex items-center justify-center gap-2 mt-6 text-zinc-400 text-xs">
-            <img src="/salamandra-orange.png" alt="salamandra" className="h-8 w-8 object-contain" />
+            <img
+              src={esNavidad ? '/salamandra-navidad.png' : '/salamandra-negra.png'}
+              alt="salamandra"
+              className={esNavidad ? 'h-20 w-28 object-contain' : 'h-8 w-8 object-contain'}
+            />
             <span>{APP_VERSION}</span>
           </div>
         </div>
@@ -406,7 +412,7 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
           </div>
 
           <div className="flex items-center justify-center gap-2 mt-5 text-zinc-400 text-xs">
-            <img src="/salamandra-orange.png" alt="salamandra" className="h-7 w-7 object-contain" />
+            <img src="/salamandra-negra.png" alt="salamandra" className="h-7 w-7 object-contain" />
             <span>{APP_VERSION}</span>
           </div>
         </div>
@@ -452,7 +458,11 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
             <button type="submit" className="w-full bg-black hover:bg-zinc-800 text-white py-3.5 sm:py-4 rounded-xl sm:rounded-2xl font-bold shadow-lg transition-all active:scale-95 cursor-pointer">Entrar</button>
           </form>
           <div className="flex items-center justify-center gap-2 mt-4 text-zinc-400 text-xs">
-            <img src="/salamandra-orange.png" alt="salamandra" className="h-10 w-10 object-contain" />
+            <img
+              src={esNavidad ? '/salamandra-navidad.png' : '/salamandra-negra.png'}
+              alt="salamandra"
+              className={esNavidad ? 'h-20 w-28 object-contain' : 'h-10 w-10 object-contain'}
+            />
             <span>{APP_VERSION}</span>
           </div>
         </div>
@@ -2206,6 +2216,11 @@ export default function App() {
         <Route path="/clientes-potenciales" element={
           <ProtectedRoute allowedRoles={['super-administrador', 'administrador', 'editor']} user={loggedUser}>
             <PageLayout user={loggedUser} onLogout={handleLogout} appLogo={appLogo}><ClientesPotenciales /></PageLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/centros-potenciales" element={
+          <ProtectedRoute allowedRoles={['super-administrador', 'administrador', 'editor']} user={loggedUser}>
+            <PageLayout user={loggedUser} onLogout={handleLogout} appLogo={appLogo}><CentrosPotenciales /></PageLayout>
           </ProtectedRoute>
         } />
         <Route path="/centros" element={

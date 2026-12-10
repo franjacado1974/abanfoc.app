@@ -3034,6 +3034,45 @@ if (fs.existsSync(pdfGenPath)) {
     }
   }
 
+  // REGLA 154: Blindaje de Identidad Visual (Salamandra negra/amarilla, favicon sin fondo y salamandra navideña)
+  const publicDir154 = path.join(__dirname, '..', 'public');
+  ['salamandra-negra.png', 'salamandra-negra-icon.png', 'salamandra-negra-favicon.png', 'salamandra-navidad.png'].forEach((img) => {
+    if (!fs.existsSync(path.join(publicDir154, img))) {
+      errors.push(`CRÍTICO: Falta el activo visual public/${img} (REGLA 154).`);
+    }
+  });
+  const index154 = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  if (!index154.includes('/salamandra-negra-favicon.png') || !index154.includes('/salamandra-negra-icon.png')) {
+    errors.push('CRÍTICO: index.html debe mantener el favicon /salamandra-negra-favicon.png y los Apple Touch Icons /salamandra-negra-icon.png (REGLA 154).');
+  }
+  const app154 = fs.readFileSync(path.join(__dirname, '..', 'src', 'App.tsx'), 'utf8');
+  if (!app154.includes('esNavidad') || !app154.includes('/salamandra-navidad.png') || !app154.includes('/salamandra-negra.png')) {
+    errors.push('CRÍTICO: src/App.tsx debe mantener el cambio automático navideño esNavidad con /salamandra-navidad.png y /salamandra-negra.png (REGLA 154).');
+  }
+
+  // REGLA 155: Blindaje de Reordenación de Gestión (Clientes -> Centros -> Clientes potenciales -> Centros potenciales) y Promoción Conjunta
+  const sidebar155 = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'Sidebar.tsx'), 'utf8');
+  const idxCli = sidebar155.indexOf("id: 'clientes'");
+  const idxCen = sidebar155.indexOf("id: 'centros'");
+  const idxCliPot = sidebar155.indexOf("id: 'clientes-potenciales'");
+  const idxCenPot = sidebar155.indexOf("id: 'centros-potenciales'");
+  if (!(idxCli !== -1 && idxCen > idxCli && idxCliPot > idxCen && idxCenPot > idxCliPot)) {
+    errors.push('CRÍTICO: Sidebar.tsx debe mantener el orden Clientes -> Centros -> Clientes potenciales -> Centros potenciales (REGLA 155).');
+  }
+  if (!fs.existsSync(path.join(__dirname, '..', 'src', 'CentrosPotenciales.tsx')) || !app154.includes('/centros-potenciales')) {
+    errors.push('CRÍTICO: Debe mantenerse CentrosPotenciales.tsx y la ruta /centros-potenciales en App.tsx (REGLA 155).');
+  }
+  const fb155 = fs.readFileSync(path.join(__dirname, '..', 'src', 'firebase.tsx'), 'utf8');
+  if (!fb155.includes('subscribeCentrosPotenciales') || !fb155.includes('centroIdMap')) {
+    errors.push('CRÍTICO: firebase.tsx debe mantener subscribeCentrosPotenciales y la promoción conjunta de centros potenciales en promoverClientePotencialACliente (REGLA 155).');
+  }
+  if (fs.existsSync(presPath153)) {
+    const pres155 = fs.readFileSync(presPath153, 'utf8');
+    if (!pres155.includes('subscribeCentrosPotenciales') || !pres155.includes('centroIdMap')) {
+      errors.push('CRÍTICO: Presupuestos.tsx debe filtrar centrosPotenciales y aplicar centroIdMap al aprobar un presupuesto (REGLA 155).');
+    }
+  }
+
 // Resultado de la verificación
 if (errors.length > 0) {
   console.error('\n❌ ERROR CRÍTICO DE BLINDAJE INTEGRAL (AGENTS.md):');

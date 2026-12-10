@@ -68,8 +68,9 @@ const CATEGORIAS_MENU: NavCategory[] = [
     allowedRoles: ['super-administrador', 'administrador', 'editor', 'tecnico'],
     subItems: [
       { id: 'clientes', path: '/clientes', title: 'Clientes', Icon: Users, allowedRoles: ['super-administrador', 'administrador', 'editor'] },
-      { id: 'clientes-potenciales', path: '/clientes-potenciales', title: 'Clientes potenciales', Icon: UserPlus, allowedRoles: ['super-administrador', 'administrador', 'editor'] },
       { id: 'centros', path: '/centros', title: 'Centros', Icon: Building2, allowedRoles: ['super-administrador', 'administrador'] },
+      { id: 'clientes-potenciales', path: '/clientes-potenciales', title: 'Clientes potenciales', Icon: UserPlus, allowedRoles: ['super-administrador', 'administrador', 'editor'] },
+      { id: 'centros-potenciales', path: '/centros-potenciales', title: 'Centros potenciales', Icon: Building2, allowedRoles: ['super-administrador', 'administrador', 'editor'] },
       { id: 'proveedores', path: '/proveedores', title: 'Proveedores', Icon: Building2, allowedRoles: ['super-administrador', 'administrador', 'editor'] },
       { id: 'catalogo', path: '/catalogo', title: 'Catálogo', Icon: Package, allowedRoles: ['super-administrador', 'administrador', 'editor', 'tecnico'] },
       { id: 'taller', path: '/taller', title: 'Taller', Icon: Hammer, allowedRoles: ['super-administrador', 'administrador', 'editor', 'tecnico'] },

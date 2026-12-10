@@ -5083,7 +5083,11 @@ export async function deleteClientePotencial(docId: string) {
   }
 }
 
-export async function promoverClientePotencialACliente(potencial: ClientePotencial): Promise<Cliente> {
+export async function promoverClientePotencialACliente(potencial: ClientePotencial): Promise<{
+  cliente: Cliente;
+  centrosCreados: Centro[];
+  centroIdMap: Record<string, string>;
+}> {
   try {
     const clientesSnap = await getDocs(collection(db, 'clientes'));
     let maxNum = 0;
@@ -5102,12 +5106,155 @@ export async function promoverClientePotencialACliente(potencial: ClientePotenci
     await setDoc(doc(db, 'clientes', newClienteId), nuevoCliente);
 
     const potDocId = _docId || potencial.id;
+
+    // Promover también los Centros Potenciales dependientes de este Cliente Potencial
+    const centrosPotSnap = await getDocs(collection(db, 'centros_potenciales'));
+    const centrosCreados: Centro[] = [];
+    const centroIdMap: Record<string, string> = {};
+
+    for (const cpDoc of centrosPotSnap.docs) {
+      const cpData = cpDoc.data() as CentroPotencial;
+      const pertenece =
+        cpData.clientePotencialId === potDocId ||
+        (potencial.id && cpData.clientePotencialId === potencial.id);
+      if (!pertenece) continue;
+
+      const {
+        _docId: _cpDocId,
+        id: oldCpId,
+        clientePotencialId: _oldCliPotId,
+        fechaCreacion: _cpFecha,
+        cp: _cpPostal,
+        contacto: _cpContacto,
+        ...cpRest
+      } = cpData as any;
+
+      const newCentroRef = doc(collection(db, 'centros'));
+      const nuevoCentroPayload = cleanUndefinedForFirestore({
+        ...cpRest,
+        id: newCentroRef.id,
+        clienteId: newClienteId,
+        nombre: (cpData.nombre || '').toUpperCase(),
+        updatedAt: new Date().toISOString()
+      });
+      await setDoc(newCentroRef, nuevoCentroPayload);
+      await deleteDoc(doc(db, 'centros_potenciales', cpDoc.id));
+
+      const centroFinal = {
+        ...nuevoCentroPayload,
+        _docId: newCentroRef.id,
+        id: newCentroRef.id
+      } as Centro;
+      centrosCreados.push(centroFinal);
+      centroIdMap[cpDoc.id] = newCentroRef.id;
+      if (oldCpId) centroIdMap[oldCpId] = newCentroRef.id;
+    }
+
     if (potDocId) {
       await deleteDoc(doc(db, 'clientes_potenciales', potDocId));
     }
-    return nuevoCliente as Cliente;
+    return {
+      cliente: nuevoCliente as Cliente,
+      centrosCreados,
+      centroIdMap
+    };
   } catch (e) {
     console.error('promoverClientePotencialACliente error:', e);
+    throw e;
+  }
+}
+
+export interface CentroPotencial {
+  _docId?: string;
+  id: string;
+  clientePotencialId: string;
+  nombre: string;
+  direccion?: string;
+  poblacion?: string;
+  cp?: string;
+  provincia?: string;
+  telefono?: string;
+  contacto?: string;
+  correo?: string;
+  correoGeneral?: string;
+  correoAdministracion?: string;
+  correoFacturacion?: string;
+  correoMantenimiento?: string;
+  correoCompras?: string;
+  correoPedidos?: string;
+  correoOtro?: string;
+  notas?: string;
+  fechaCreacion?: string;
+  updatedAt?: string;
+}
+
+export function subscribeCentrosPotenciales(callback: (items: CentroPotencial[]) => void) {
+  try {
+    const col = collection(db, 'centros_potenciales');
+    return onSnapshot(col, (snap) => {
+      const items = snap.docs.map((d) => ({
+        _docId: d.id,
+        id: d.id,
+        ...d.data()
+      })) as CentroPotencial[];
+      try {
+        localStorage.setItem('firecheck_db_centros_potenciales', JSON.stringify(items));
+      } catch {}
+      callback(items);
+    }, (err) => {
+      console.error('subscribeCentrosPotenciales error:', err);
+      try {
+        const cached = localStorage.getItem('firecheck_db_centros_potenciales');
+        if (cached) callback(JSON.parse(cached));
+      } catch {
+        callback([]);
+      }
+    });
+  } catch (e) {
+    console.error('subscribeCentrosPotenciales error:', e);
+    return () => {};
+  }
+}
+
+export async function addCentroPotencial(data: Omit<CentroPotencial, '_docId'>) {
+  try {
+    const col = collection(db, 'centros_potenciales');
+    const docId = (data.id || `CPOT-${Date.now()}`).trim();
+    const payload = cleanUndefinedForFirestore({
+      ...data,
+      id: docId,
+      nombre: (data.nombre || '').toUpperCase(),
+      fechaCreacion: data.fechaCreacion || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    });
+    await setDoc(doc(col, docId), payload);
+    return { ...payload, _docId: docId, id: docId } as CentroPotencial;
+  } catch (e) {
+    console.error('addCentroPotencial error:', e);
+    throw e;
+  }
+}
+
+export async function updateCentroPotencial(docId: string, data: Partial<CentroPotencial>) {
+  try {
+    const ref = doc(db, 'centros_potenciales', docId);
+    const payload = cleanUndefinedForFirestore({
+      ...data,
+      ...(data.nombre ? { nombre: data.nombre.toUpperCase() } : {}),
+      updatedAt: new Date().toISOString()
+    });
+    await setDoc(ref, payload, { merge: true });
+  } catch (e) {
+    console.error('updateCentroPotencial error:', e);
+    throw e;
+  }
+}
+
+export async function deleteCentroPotencial(docId: string) {
+  try {
+    await deleteDoc(doc(db, 'centros_potenciales', docId));
+  } catch (e) {
+    console.error('deleteCentroPotencial error:', e);
     throw e;
   }
 }

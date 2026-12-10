@@ -4,13 +4,13 @@ import { Search, X, Download, Edit, Send, Trash2, Save, Package, PackagePlus, Wr
 import PresupuestoAdjuntosOneDriveModal from './components/PresupuestoAdjuntosOneDriveModal';
 import { 
   subscribePresupuestos, addPresupuesto, updatePresupuesto, deletePresupuesto, 
-  subscribeClientes, subscribeClientesPotenciales, promoverClientePotencialACliente, subscribeArticulos, subscribeCentros, subscribeImpuestos, subscribeEmpresas,
+  subscribeClientes, subscribeClientesPotenciales, subscribeCentrosPotenciales, promoverClientePotencialACliente, subscribeArticulos, subscribeCentros, subscribeImpuestos, subscribeEmpresas,
   addPedido, addReparacion, addInstalacion, db,
   extraerSufijoSecuencia,
   saveArticulo, subscribeSistemasCategorias, uploadFile
 } from './firebase';
 import { collection, addDoc } from 'firebase/firestore';
-import type { Presupuesto, PresupuestoLinea, Cliente, ClientePotencial, Articulo, Centro, ReparacionItem, InstalacionItem, SistemaCategoria } from './firebase';
+import type { Presupuesto, PresupuestoLinea, Cliente, ClientePotencial, CentroPotencial, Articulo, Centro, ReparacionItem, InstalacionItem, SistemaCategoria } from './firebase';
 import { generarPresupuestoPDF, removeWhiteBackground } from './pdfGenerator';
 import { APP_VERSION, FAMILIAS_SISTEMAS_EXISTENTES } from './constants';
 import { encontrarArticuloMasCercano } from './services/presupuestoBorradorFromAnomalias';
@@ -90,6 +90,7 @@ export default function Presupuestos() {
   const [presupuestos, setPresupuestos] = useState<Presupuesto[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [clientesPotenciales, setClientesPotenciales] = useState<ClientePotencial[]>([]);
+  const [centrosPotenciales, setCentrosPotenciales] = useState<CentroPotencial[]>([]);
   const [articulos, setArticulos] = useState<Articulo[]>([]);
   const [servicios, setServicios] = useState<Articulo[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -276,8 +277,12 @@ export default function Presupuestos() {
 
   const centrosFiltrados = useMemo(() => {
     if (!formClienteId) return [];
+    const cliSel = allClientesParaPresupuesto.find(c => c.id === formClienteId);
+    if (cliSel?.esPotencial) {
+      return centrosPotenciales.filter(c => c.clientePotencialId === formClienteId);
+    }
     return centros.filter(c => c.clienteId === formClienteId);
-  }, [centros, formClienteId]);
+  }, [centros, centrosPotenciales, formClienteId, allClientesParaPresupuesto]);
 
   // Cargar datos
   useEffect(() => {
@@ -313,6 +318,9 @@ export default function Presupuestos() {
     const unsub8 = subscribeClientesPotenciales(items => {
       try { setClientesPotenciales(Array.isArray(items) ? items : []); } catch {}
     });
+    const unsub9 = subscribeCentrosPotenciales(items => {
+      try { setCentrosPotenciales(Array.isArray(items) ? items : []); } catch {}
+    });
 
     // Cargar desde localStorage como fallback
     try {
@@ -323,7 +331,7 @@ export default function Presupuestos() {
       }
     } catch {}
 
-    return () => { try { unsub1(); } catch {} try { unsub2(); } catch {} try { unsub3(); } catch {} try { unsub4(); } catch {} try { unsub5(); } catch {} try { unsub6(); } catch {} try { unsub7(); } catch {} try { unsub8(); } catch {} };
+    return () => { try { unsub1(); } catch {} try { unsub2(); } catch {} try { unsub3(); } catch {} try { unsub4(); } catch {} try { unsub5(); } catch {} try { unsub6(); } catch {} try { unsub7(); } catch {} try { unsub8(); } catch {} try { unsub9(); } catch {} };
   }, []);
 
   // Detección de redirección desde parte de trabajo o edición directa
@@ -1182,18 +1190,26 @@ export default function Presupuestos() {
     const codigoPedido = formatCodigoPedido(p.numeroPresupuesto, p.id);
 
     try {
-      // 0. Si el presupuesto pertenece a un Cliente Potencial, promoverlo a Cliente real y eliminarlo de potenciales
+      // 0. Si el presupuesto pertenece a un Cliente Potencial, promoverlo a Cliente real y sus Centros Potenciales a Centros reales
       let clienteIdEfectivo = p.clienteId || '';
       let nombreClienteEfectivo = p.nombreCliente || '';
+      let centroIdEfectivo = p.centroId || '';
+      let centrosPromovidos: Centro[] = [];
       const potencialMatched = clientesPotenciales.find(
         pot => (pot._docId && pot._docId === p.clienteId) || pot.id === p.clienteId
       );
       if (potencialMatched) {
-        const clientePromovido = await promoverClientePotencialACliente(potencialMatched);
-        clienteIdEfectivo = clientePromovido.id;
-        nombreClienteEfectivo = clientePromovido.nombre;
-        setClientes(prev => [...prev, clientePromovido]);
-        setClientesPotenciales(prev => prev.filter(pot => (pot._docId || pot.id) !== (potencialMatched._docId || potencialMatched.id)));
+        const promo = await promoverClientePotencialACliente(potencialMatched);
+        clienteIdEfectivo = promo.cliente.id;
+        nombreClienteEfectivo = promo.cliente.nombre;
+        centrosPromovidos = promo.centrosCreados;
+        if (centroIdEfectivo && promo.centroIdMap[centroIdEfectivo]) {
+          centroIdEfectivo = promo.centroIdMap[centroIdEfectivo];
+        }
+        setClientes(prev => [...prev, promo.cliente]);
+        const potId = potencialMatched._docId || potencialMatched.id;
+        setClientesPotenciales(prev => prev.filter(pot => (pot._docId || pot.id) !== potId));
+        setCentrosPotenciales(prev => prev.filter(cp => cp.clientePotencialId !== potId && cp.clientePotencialId !== potencialMatched.id));
       }
 
       // 1. Actualizar estado del presupuesto a 'Aprobado' y vincular el pedido
@@ -1203,18 +1219,19 @@ export default function Presupuestos() {
         tipoTrabajo: tipoTrabajoSeleccionado,
         clienteId: clienteIdEfectivo,
         nombreCliente: nombreClienteEfectivo || p.nombreCliente,
+        ...(centroIdEfectivo ? { centroId: centroIdEfectivo } : {}),
         esClientePotencial: false
       } as any);
 
       // Actualizar estado local y localStorage inmediatamente
       setPresupuestos(prev => {
-        const updated = prev.map(item => ((item as any)._docId === docId || item.id === p.id || item.id === docId) ? { ...item, estado: 'Aprobado' as const, pedidoId: codigoPedido, tipoTrabajo: tipoTrabajoSeleccionado, clienteId: clienteIdEfectivo, nombreCliente: nombreClienteEfectivo || item.nombreCliente } : item);
+        const updated = prev.map(item => ((item as any)._docId === docId || item.id === p.id || item.id === docId) ? { ...item, estado: 'Aprobado' as const, pedidoId: codigoPedido, tipoTrabajo: tipoTrabajoSeleccionado, clienteId: clienteIdEfectivo, nombreCliente: nombreClienteEfectivo || item.nombreCliente, ...(centroIdEfectivo ? { centroId: centroIdEfectivo } : {}) } : item);
         try { localStorage.setItem('firecheck_db_presupuestos', JSON.stringify(updated)); } catch {}
         return updated;
       });
 
       // Datos de ubicación seguros
-      const centroObj = centros.find(c => (c as any)._docId === p.centroId || c.id === p.centroId);
+      const centroObj = [...centrosPromovidos, ...centros].find(c => (c as any)._docId === centroIdEfectivo || c.id === centroIdEfectivo);
       const clienteObj = clientes.find(c => (c as any)._docId === clienteIdEfectivo || c.id === clienteIdEfectivo);
       const nombreCentro = centroObj?.nombre || '';
       const nombreCliente = clienteObj?.nombre || nombreClienteEfectivo || p.nombreCliente || '';
@@ -1246,7 +1263,7 @@ export default function Presupuestos() {
         presupuestoId: p.id || docId,
         clienteId: clienteIdEfectivo,
         nombreCliente,
-        centroId: p.centroId || '',
+        centroId: centroIdEfectivo,
         nombreCentro,
         titulo: tituloSeguro,
         tipoPedido: tipoTrabajoSeleccionado,
@@ -1282,7 +1299,7 @@ export default function Presupuestos() {
           reparacion: tituloSeguro,
           clienteId: clienteIdEfectivo || clienteObj?.id || '',
           clienteNombre: nombreCliente,
-          centroId: p.centroId || centroObj?.id || '',
+          centroId: centroIdEfectivo || centroObj?.id || '',
           lugar: lugar.trim(),
           tecnicoAsignado: '',
           comercial: '',
@@ -1309,7 +1326,7 @@ export default function Presupuestos() {
           instalacion: tituloSeguro,
           clienteId: clienteIdEfectivo || clienteObj?.id || '',
           clienteNombre: nombreCliente,
-          centroId: p.centroId || centroObj?.id || '',
+          centroId: centroIdEfectivo || centroObj?.id || '',
           lugar: lugar.trim(),
           tecnicoAsignado: '',
           comercial: '',
@@ -1334,7 +1351,7 @@ export default function Presupuestos() {
           clienteNombre: nombreCliente,
           centroNombre: nombreCentro,
           clienteId: p.clienteId || '',
-          centroId: p.centroId || '',
+          centroId: centroIdEfectivo,
           pedidoId: codigoPedido,
           presupuestoId: p.id || docId,
           titulo: tituloSeguro,
@@ -1727,7 +1744,10 @@ export default function Presupuestos() {
                 {presupuestosAMostrar.map((p, index) => {
                   const estadoInfo = getEstadoInfo(p.estado);
                   const EstadoIcono = estadoInfo.icono;
-                  const nombreCentro = centros.find(c => c._docId === p.centroId || c.id === p.centroId)?.nombre || '';
+                  const nombreCentro =
+                    centros.find(c => c._docId === p.centroId || c.id === p.centroId)?.nombre ||
+                    centrosPotenciales.find(c => c._docId === p.centroId || c.id === p.centroId)?.nombre ||
+                    '';
                   return (
                     <tr 
                       key={p.id} 
@@ -2206,6 +2226,7 @@ export default function Presupuestos() {
                               onClick={() => {
                                 setFormClienteId(c.id);
                                 setFormClienteSearch(c.nombre || '');
+                                setFormCentroId('');
                                 setClienteDropdownOpen(false);
                               }}
                               className="w-full text-left px-4 py-2 text-sm text-zinc-800 hover:bg-orange-50 transition-colors flex items-center justify-between gap-2"

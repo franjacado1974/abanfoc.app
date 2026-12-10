@@ -10,7 +10,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['salamandra.jpg', 'salamandra.png', 'salamandra-orange.png', 'salamandra-white.png', 'favicon.png', 'bg-login.jpg', 'logo.png'],
+      includeAssets: ['salamandra.jpg', 'salamandra.png', 'salamandra-orange.png', 'salamandra-white.png', 'salamandra-negra.png', 'salamandra-negra-icon.png', 'salamandra-navidad.png', 'favicon.png', 'bg-login.jpg', 'logo.png'],
       manifest: {
         name: 'ABANFOC',
         short_name: 'ABANFOC',
@@ -23,13 +23,13 @@ export default defineConfig({
         start_url: '/',
         icons: [
           {
-            src: '/salamandra.png',
+            src: '/salamandra-negra-icon.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any maskable'
           },
           {
-            src: '/salamandra.png',
+            src: '/salamandra-negra-icon.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any maskable'

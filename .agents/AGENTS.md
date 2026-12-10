@@ -2043,3 +2043,27 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
   - Botones **`Añadir capítulo`**, **`Añadir artículo`**, **`Añadir servicio`** y **`Crear artículo`** (`botonesLineas`) visibles tanto arriba como debajo de la última línea de artículos.
 - **Vista Previa Móvil de Albaranes (`src/Albaranes.tsx`)**:
   - `previewPdfModal` mantiene `<iframe>` en escritorio (`hidden lg:block`) y renderiza vista previa HTML completa + botón **Abrir PDF** en móvil/tablet (`lg:hidden`).
+
+---
+
+## REGLA 154 — Blindaje de Identidad Visual: Salamandra Negra con Manchas Amarillas, Favicon sin Fondo y Salamandra Navideña (`App.tsx`, `index.html`, `vite.config.ts`)
+- **Activos Oficiales en `public/`**:
+  - `public/salamandra-negra.png` (logo principal con fondo transparente), `public/salamandra-negra-favicon.png` (favicon sin fondo y recortado al contenido), `public/salamandra-negra-icon.png` (icono PWA/Apple Touch con fondo blanco) y `public/salamandra-navidad.png` (salamandra tumbada navideña con gorro de Papá Noel y fondo transparente).
+- **Favicon e Iconos PWA (`index.html`, `vite.config.ts`)**:
+  - `index.html` mantiene `<link rel="icon" type="image/png" href="/salamandra-negra-favicon.png" />` y Apple Touch Icons apuntando a `/salamandra-negra-icon.png`.
+  - `vite.config.ts` incluye `'salamandra-negra.png'`, `'salamandra-negra-icon.png'` y `'salamandra-navidad.png'` en `includeAssets` y `/salamandra-negra-icon.png` en los iconos del manifest.
+- **Modo Navideño Automático en Inicio y Login (`src/App.tsx`)**:
+  - En el componente `Login`, `esNavidad` evalúa `currentTime.getMonth() === 11 || (currentTime.getMonth() === 0 && currentTime.getDate() <= 6)` (del 1 de diciembre al 6 de enero).
+  - En las vistas `viewMode === 'cards'` y `viewMode === 'login'`, cuando `esNavidad` es `true`, se muestra `/salamandra-navidad.png` (`h-20 w-28 object-contain`) junto a `APP_VERSION`; el resto del año vuelve automáticamente a `/salamandra-negra.png`.
+
+---
+
+## REGLA 155 — Blindaje de Reordenación de Gestión (`Clientes → Centros → Clientes potenciales → Centros potenciales`) y Promoción Automática (`Sidebar.tsx`, `CentrosPotenciales.tsx`, `firebase.tsx`, `Presupuestos.tsx`, `App.tsx`)
+- **Orden Estricto en el Menú Lateral (`src/components/Sidebar.tsx`)**:
+  - En `gestion.subItems`, el orden obligatorio es: `Clientes` (`/clientes`) → `Centros` (`/centros`) → `Clientes potenciales` (`/clientes-potenciales`) → `Centros potenciales` (`/centros-potenciales`).
+- **Colección y Dependencia de Centros Potenciales (`src/firebase.tsx`, `src/CentrosPotenciales.tsx`, `src/App.tsx`)**:
+  - `CentroPotencial` requiere `clientePotencialId` vinculado al cliente potencial en la colección `centros_potenciales` (`subscribeCentrosPotenciales`, `addCentroPotencial`, `updateCentroPotencial`, `deleteCentroPotencial`).
+  - La ruta `/centros-potenciales` en `src/App.tsx` renderiza `<CentrosPotenciales />`.
+- **Promoción Conjunta Automática al Aprobar Presupuesto (`src/firebase.tsx`, `src/Presupuestos.tsx`)**:
+  - En `src/Presupuestos.tsx`, al seleccionar un cliente potencial, el desplegable de **Centro** filtra `centrosPotenciales` por `clientePotencialId`.
+  - Al aprobar un presupuesto de cliente potencial, `promoverClientePotencialACliente` crea el cliente final en `clientes`, crea automáticamente todos sus centros potenciales en `centros` vinculados al nuevo `clienteId`, elimina ambos de sus colecciones potenciales y devuelve `{ cliente, centrosCreados, centroIdMap }` para actualizar el presupuesto y el pedido con los nuevos IDs reales.
