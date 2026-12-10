@@ -116,6 +116,7 @@ export default function Presupuestos() {
   const [filtroAnomaliaSearch, setFiltroAnomaliaSearch] = useState('');
   const [mostrarPanelAnomalias, setMostrarPanelAnomalias] = useState(true);
   const locationProcessedRef = useRef(false);
+  const downloadingPdfRef = useRef(false);
 
   // Estados para ordenación de la tabla
   const [sortField, setSortField] = useState<'fecha' | 'referencia' | 'estado'>('fecha');
@@ -1459,7 +1460,8 @@ export default function Presupuestos() {
 
   // Descargar PDF
   const handleDescargar = async (p: Presupuesto) => {
-    if (pdfDownloadProgress?.active) return;
+    if (downloadingPdfRef.current || pdfDownloadProgress?.active) return;
+    downloadingPdfRef.current = true;
     const codigo = formatCodigoPresupuesto(p.numeroPresupuesto, p.id);
     setPdfDownloadProgress({ active: true, percent: 5, stage: 'Iniciando generación de PDF...', codigo });
 
@@ -1477,10 +1479,12 @@ export default function Presupuestos() {
       setPdfDownloadProgress({ active: true, percent: 100, stage: '¡PDF generado y descargado!', codigo });
       setTimeout(() => {
         setPdfDownloadProgress(null);
+        downloadingPdfRef.current = false;
       }, 900);
     } catch (err) {
       console.error('Error al generar PDF:', err);
       setPdfDownloadProgress(null);
+      downloadingPdfRef.current = false;
     }
   };
 
@@ -4171,8 +4175,9 @@ export default function Presupuestos() {
                 </a>
                 <button
                   type="button"
+                  disabled={!!pdfDownloadProgress?.active}
                   onClick={() => handleDescargar(previewPdfModal.presupuesto)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Descargar PDF</span>

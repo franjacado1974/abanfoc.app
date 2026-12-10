@@ -2067,3 +2067,10 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
 - **Promoción Conjunta Automática al Aprobar Presupuesto (`src/firebase.tsx`, `src/Presupuestos.tsx`)**:
   - En `src/Presupuestos.tsx`, al seleccionar un cliente potencial, el desplegable de **Centro** filtra `centrosPotenciales` por `clientePotencialId`.
   - Al aprobar un presupuesto de cliente potencial, `promoverClientePotencialACliente` crea el cliente final en `clientes`, crea automáticamente todos sus centros potenciales en `centros` vinculados al nuevo `clienteId`, elimina ambos de sus colecciones potenciales y devuelve `{ cliente, centrosCreados, centroIdMap }` para actualizar el presupuesto y el pedido con los nuevos IDs reales.
+
+---
+
+## REGLA 156 — Blindaje contra Doble Descarga Simultánea de Presupuestos PDF (`Presupuestos.tsx`)
+- **Bloqueo Síncrono de Reentrada (`downloadingPdfRef`)**:
+  - `src/Presupuestos.tsx` mantiene `downloadingPdfRef = useRef(false)` para bloquear de forma síncrona cualquier segunda llamada simultánea en `handleDescargar` antes de que se complete el re-renderizado de React.
+  - El botón **"Descargar PDF"** del visor de vista previa (`previewPdfModal`) permanece deshabilitado (`disabled={!!pdfDownloadProgress?.active}`) mientras se genera la descarga.

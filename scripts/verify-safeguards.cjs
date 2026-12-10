@@ -3071,6 +3071,9 @@ if (fs.existsSync(pdfGenPath)) {
     if (!pres155.includes('subscribeCentrosPotenciales') || !pres155.includes('centroIdMap')) {
       errors.push('CRÍTICO: Presupuestos.tsx debe filtrar centrosPotenciales y aplicar centroIdMap al aprobar un presupuesto (REGLA 155).');
     }
+    if (!pres155.includes('downloadingPdfRef') || !pres155.includes('if (downloadingPdfRef.current || pdfDownloadProgress?.active) return;')) {
+      errors.push('CRÍTICO: Presupuestos.tsx debe mantener el bloqueo síncrono downloadingPdfRef para evitar doble descarga de PDF (REGLA 156).');
+    }
   }
 
 // Resultado de la verificación
