@@ -268,6 +268,7 @@ export default function Proveedores() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [tipoComercioFiltro, setTipoComercioFiltro] = useState('all');
+  const [limiteProveedores, setLimiteProveedores] = useState<number | 'todos'>(10);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProveedor, setEditingProveedor] = useState<Proveedor | null>(null);
   const [accionesModalItem, setAccionesModalItem] = useState<Proveedor | null>(null);
@@ -302,6 +303,11 @@ export default function Proveedores() {
       return true;
     });
   }, [proveedores, tipoComercioFiltro, searchTerm]);
+
+  const proveedoresAMostrar = useMemo(() => {
+    if (limiteProveedores === 'todos') return proveedoresFiltrados;
+    return proveedoresFiltrados.slice(0, Number(limiteProveedores));
+  }, [proveedoresFiltrados, limiteProveedores]);
 
   const handleProveedorSaved = (saved: Proveedor) => {
     setProveedores(prev => {
@@ -411,14 +417,14 @@ export default function Proveedores() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200 text-xs">
-                {proveedoresFiltrados.length === 0 ? (
+                {proveedoresAMostrar.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="py-12 text-center text-zinc-400 font-medium">
                       No se encontraron proveedores con los filtros aplicados.
                     </td>
                   </tr>
                 ) : (
-                  proveedoresFiltrados.map((p, idx) => (
+                  proveedoresAMostrar.map((p, idx) => (
                     <tr
                       key={p._docId || p.id || idx}
                       onClick={() => setAccionesModalItem(p)}
@@ -474,6 +480,43 @@ export default function Proveedores() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Selector de paginación */}
+      {proveedoresFiltrados.length > 0 && (
+        <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-600 bg-white px-5 py-3.5 rounded-2xl border border-zinc-200/80 shadow-xs">
+          <div className="font-bold text-zinc-800 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0"></span>
+            {limiteProveedores === 'todos' ? (
+              <span>Mostrando todos los proveedores ({proveedoresFiltrados.length} en total)</span>
+            ) : (
+              <span>
+                Mostrando los {Math.min(Number(limiteProveedores), proveedoresFiltrados.length)} primeros proveedores
+                {proveedoresFiltrados.length > Number(limiteProveedores) && (
+                  <span className="text-zinc-400 font-normal ml-1">
+                    (de {proveedoresFiltrados.length} en total)
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <span className="text-zinc-500 font-semibold uppercase text-[11px] tracking-wider">Mostrar:</span>
+            <select
+              value={limiteProveedores}
+              onChange={(e) => setLimiteProveedores(e.target.value === 'todos' ? 'todos' : Number(e.target.value))}
+              className="bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 text-zinc-800 text-xs font-bold rounded-xl px-3.5 py-1.5 outline-none focus:border-blue-500 focus:bg-white cursor-pointer transition-colors shadow-2xs"
+            >
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+              <option value={200}>200</option>
+              <option value="todos">Mostrar todos</option>
+            </select>
           </div>
         </div>
       )}

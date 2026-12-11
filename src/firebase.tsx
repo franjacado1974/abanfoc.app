@@ -5092,10 +5092,14 @@ export async function promoverClientePotencialACliente(potencial: ClientePotenci
     const clientesSnap = await getDocs(collection(db, 'clientes'));
     let maxNum = 0;
     clientesSnap.docs.forEach((d) => {
-      const n = Number(d.id);
-      if (Number.isInteger(n) && n > maxNum) maxNum = n;
+      const dataId = String((d.data() as any)?.id || d.id || '');
+      if (dataId.startsWith('CLI') || /^\d+$/.test(dataId)) {
+        const n = parseInt(dataId.replace(/\D/g, ''), 10);
+        if (!isNaN(n) && n > maxNum) maxNum = n;
+      }
     });
-    const newClienteId = String(maxNum + 1);
+    const nextCliNumStr = String(maxNum + 1).padStart(4, '0');
+    const newClienteId = `CLI ${nextCliNumStr}`;
     const { _docId, fechaCreacion, ...rest } = potencial;
     const nuevoCliente: any = cleanUndefinedForFirestore({
       ...rest,
@@ -5111,6 +5115,7 @@ export async function promoverClientePotencialACliente(potencial: ClientePotenci
     const centrosPotSnap = await getDocs(collection(db, 'centros_potenciales'));
     const centrosCreados: Centro[] = [];
     const centroIdMap: Record<string, string> = {};
+    let centroIdx = 0;
 
     for (const cpDoc of centrosPotSnap.docs) {
       const cpData = cpDoc.data() as CentroPotencial;
@@ -5119,6 +5124,7 @@ export async function promoverClientePotencialACliente(potencial: ClientePotenci
         (potencial.id && cpData.clientePotencialId === potencial.id);
       if (!pertenece) continue;
 
+      centroIdx += 1;
       const {
         _docId: _cpDocId,
         id: oldCpId,
@@ -5129,11 +5135,17 @@ export async function promoverClientePotencialACliente(potencial: ClientePotenci
         ...cpRest
       } = cpData as any;
 
+      const customPart = (cpData as any).customIdPart || 'XXXX';
+      const centerNum = String(centroIdx).padStart(2, '0');
+      const newCentroCodigo = `CEN ${nextCliNumStr}-${centerNum}-(${customPart})`;
+
       const newCentroRef = doc(collection(db, 'centros'));
       const nuevoCentroPayload = cleanUndefinedForFirestore({
         ...cpRest,
-        id: newCentroRef.id,
+        id: newCentroCodigo,
         clienteId: newClienteId,
+        customIdPart: customPart,
+        planificacionActiva: (cpData as any).planificacionActiva ?? false,
         nombre: (cpData.nombre || '').toUpperCase(),
         updatedAt: new Date().toISOString()
       });
@@ -5143,7 +5155,7 @@ export async function promoverClientePotencialACliente(potencial: ClientePotenci
       const centroFinal = {
         ...nuevoCentroPayload,
         _docId: newCentroRef.id,
-        id: newCentroRef.id
+        id: newCentroCodigo
       } as Centro;
       centrosCreados.push(centroFinal);
       centroIdMap[cpDoc.id] = newCentroRef.id;

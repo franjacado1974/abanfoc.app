@@ -3,8 +3,9 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Search, X, Plus, Clock, CheckCircle, FileText, Trash2, Edit, Save,
   ChevronDown, ArrowLeft, Wrench, HardHat, ReceiptText, Gauge,
-  ArrowUp, ArrowDown, ArrowUpDown, Wand2, Calendar, MapPin, Building2
+  ArrowUp, ArrowDown, ArrowUpDown, Calendar, MapPin, Building2
 } from 'lucide-react';
+import { HandOptionsIcon } from './components/HandOptionsIcon';
 import { 
   subscribePedidos, addPedido, updatePedido, deletePedido, 
   subscribeClientes, subscribeCentros, subscribePresupuestos,
@@ -753,7 +754,6 @@ export default function Pedidos() {
                         </div>
                       </th>
                       <th className="w-px whitespace-nowrap px-4 py-3 text-right">Importe</th>
-                      <th className="w-px whitespace-nowrap px-4 py-3 text-center">Acciones</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-100">
@@ -782,7 +782,9 @@ export default function Pedidos() {
                       return (
                         <tr 
                           key={rowKey} 
-                          className={`transition-all duration-150 group ${index % 2 === 0 ? 'bg-white' : 'bg-slate-100/80'} hover:bg-amber-100/90 hover:shadow-xs`}
+                          onClick={() => setAccionesModalItem(ped)}
+                          title="Clic para ver acciones"
+                          className={`transition-all duration-150 group cursor-pointer ${index % 2 === 0 ? 'bg-white' : 'bg-slate-100/80'} hover:bg-amber-100/90 hover:shadow-xs`}
                         >
                           {/* Nº Pedido */}
                           <td className="w-px whitespace-nowrap px-4 py-2.5">
@@ -897,18 +899,6 @@ export default function Pedidos() {
                           <td className="w-px whitespace-nowrap px-4 py-2.5 text-right">
                             <span className="font-semibold text-slate-900 text-sm">{formatMoneda(importeTotal)}</span>
                           </td>
-
-                          {/* Acciones */}
-                          <td className="w-px whitespace-nowrap px-4 py-2.5 text-center">
-                            <button
-                              type="button"
-                              onClick={() => setAccionesModalItem(ped)}
-                              className="inline-flex items-center justify-center p-2 rounded-xl text-amber-600 hover:text-amber-700 bg-amber-50/70 hover:bg-amber-100/80 border border-amber-200/80 transition-all cursor-pointer shadow-2xs group"
-                              title="Abrir acciones"
-                            >
-                              <Wand2 className="w-4 h-4 group-hover:rotate-12 transition-transform text-amber-600" />
-                            </button>
-                          </td>
                         </tr>
                       );
                     })}
@@ -929,7 +919,7 @@ export default function Pedidos() {
                 <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
                   <div className="flex items-center gap-3 min-w-0 pr-2">
                     <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
-                      <Wand2 className="w-5 h-5" />
+                      <HandOptionsIcon className="w-6 h-6" />
                     </div>
                     <div className="min-w-0">
                       <h3 className="font-extrabold text-base truncate">

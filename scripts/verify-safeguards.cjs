@@ -3074,6 +3074,28 @@ if (fs.existsSync(pdfGenPath)) {
     if (!pres155.includes('downloadingPdfRef') || !pres155.includes('if (downloadingPdfRef.current || pdfDownloadProgress?.active) return;')) {
       errors.push('CRÍTICO: Presupuestos.tsx debe mantener el bloqueo síncrono downloadingPdfRef para evitar doble descarga de PDF (REGLA 156).');
     }
+    if (!pres155.includes('text-sm font-bold text-zinc-800">{nombreCentro') || pres155.includes('<th className="px-4 py-3 text-left">Título</th>')) {
+      errors.push('CRÍTICO: Presupuestos.tsx debe mantener Centro en negrita con el título debajo y sin columna separada Título (REGLA 157).');
+    }
+  }
+
+  // REGLA 157: Códigos consecutivos al promover potenciales, paginación en Proveedores y apertura por fila en Pedidos
+  if (!fb155.includes('CLI ${nextCliNumStr}') || !fb155.includes('CEN ${nextCliNumStr}-${centerNum}-(${customPart})')) {
+    errors.push('CRÍTICO: firebase.tsx debe generar códigos consecutivos CLI XXXX y CEN XXXX-XX-(XXXX) al promover clientes y centros potenciales (REGLA 157).');
+  }
+  const provPath157 = path.join(__dirname, '..', 'src', 'Proveedores.tsx');
+  if (fs.existsSync(provPath157)) {
+    const prov157 = fs.readFileSync(provPath157, 'utf8');
+    if (!prov157.includes('limiteProveedores') || !prov157.includes('proveedoresAMostrar')) {
+      errors.push('CRÍTICO: Proveedores.tsx debe mantener la paginación inicial de 10 elementos y selector Mostrar (REGLA 157).');
+    }
+  }
+  const pedPath157 = path.join(__dirname, '..', 'src', 'Pedidos.tsx');
+  if (fs.existsSync(pedPath157)) {
+    const ped157 = fs.readFileSync(pedPath157, 'utf8');
+    if (ped157.includes('Wand2') || !ped157.includes('HandOptionsIcon') || !ped157.includes('onClick={() => setAccionesModalItem(ped)}')) {
+      errors.push('CRÍTICO: Pedidos.tsx debe abrir acciones al pulsar cualquier parte de la fila con HandOptionsIcon y sin columna Wand2 (REGLA 157).');
+    }
   }
 
 // Resultado de la verificación

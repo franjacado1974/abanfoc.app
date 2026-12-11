@@ -2074,3 +2074,15 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
 - **Bloqueo Síncrono de Reentrada (`downloadingPdfRef`)**:
   - `src/Presupuestos.tsx` mantiene `downloadingPdfRef = useRef(false)` para bloquear de forma síncrona cualquier segunda llamada simultánea en `handleDescargar` antes de que se complete el re-renderizado de React.
   - El botón **"Descargar PDF"** del visor de vista previa (`previewPdfModal`) permanece deshabilitado (`disabled={!!pdfDownloadProgress?.active}`) mientras se genera la descarga.
+
+---
+
+## REGLA 157 — Blindaje de Códigos Consecutivos en Promoción Potencial, Paginación en Proveedores, Tabla Limpia en Presupuestos y Apertura por Fila en Pedidos (`firebase.tsx`, `Proveedores.tsx`, `Presupuestos.tsx`, `Pedidos.tsx`)
+- **Códigos Consecutivos al Promover Potenciales (`src/firebase.tsx`)**:
+  - `promoverClientePotencialACliente` calcula el siguiente código de cliente a partir del máximo `CLI XXXX` existente (`CLI ${String(maxNum + 1).padStart(4, '0')}`) y genera cada centro promovido con código `CEN ${nextCliNumStr}-${centerNum}-(${customPart})` y `planificacionActiva: false`.
+- **Paginación en Proveedores (`src/Proveedores.tsx`)**:
+  - `Proveedores.tsx` inicia con `limiteProveedores = 10` (`proveedoresAMostrar`) y muestra debajo de la tabla el selector de límite (`10`, `20`, `50`, `100`, `200`, `Mostrar todos`).
+- **Tabla Limpia en Presupuestos (`src/Presupuestos.tsx`)**:
+  - Se elimina la columna independiente `Título`; la columna `Centro` muestra el nombre del centro en negrita (`font-bold`) y el título del presupuesto debajo (`text-xs font-normal`), y las filas de la lista mantienen tipografía limpia sin negritas (`font-normal`).
+- **Apertura de Acciones por Fila en Pedidos (`src/Pedidos.tsx`)**:
+  - Se elimina la columna `Acciones` con la varita (`Wand2`); toda la fila `<tr>` abre el modal de acciones (`onClick={() => setAccionesModalItem(ped)}`) y la cabecera del modal utiliza `<HandOptionsIcon />`.
