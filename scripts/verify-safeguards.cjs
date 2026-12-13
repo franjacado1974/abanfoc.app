@@ -3153,6 +3153,16 @@ if (fs.existsSync(pdfGenPath)) {
     }
   }
 
+  // REGLA 159: Aviso visual de entrada/salida del día en Fichaje Rápido (App.tsx)
+  if (
+    !app154.includes('subscribeRegistroHorario') ||
+    !app154.includes('entradaHoy') ||
+    !app154.includes('salidaHoy') ||
+    !app154.includes('XCircle')
+  ) {
+    errors.push('CRÍTICO: App.tsx debe mostrar el aviso visual verde (CheckCircle2) / rojo (XCircle) de entrada y salida registrada hoy en Fichaje Rápido (REGLA 159).');
+  }
+
 // Resultado de la verificación
 if (errors.length > 0) {
   console.error('\n❌ ERROR CRÍTICO DE BLINDAJE INTEGRAL (AGENTS.md):');

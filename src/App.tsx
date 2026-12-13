@@ -2,7 +2,7 @@ import { BrowserRouter, Routes, Route, useNavigate } from 'react-router-dom';
 import { 
   Building2,
   ShieldCheck, ArrowLeft,
-  Clock, ArrowRightCircle, ArrowLeftCircle, CheckCircle2, AlertTriangle, KeyRound,
+  Clock, ArrowRightCircle, ArrowLeftCircle, CheckCircle2, XCircle, AlertTriangle, KeyRound,
   CalendarDays, ArrowRight, Bell, Truck
 } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
@@ -65,6 +65,7 @@ import {
   subscribeSistemasCategorias,
   subscribeUsuarios,
   registrarFichaje,
+  subscribeRegistroHorario,
   subscribeUrgencias,
   subscribeReparaciones,
   subscribeInstalaciones,
@@ -82,7 +83,8 @@ import {
   type Articulo,
   type AvisoStock,
   type VehiculoItem,
-  type NotaBlocItem
+  type NotaBlocItem,
+  type FichajeHorario
 } from './firebase';
 import { APP_VERSION, esTemporadaNavidad } from './constants';
 import { useRegisterSW } from 'virtual:pwa-register/react';
@@ -114,7 +116,17 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
   const [successData, setSuccessData] = useState<{ tipo: 'entrada' | 'salida'; hora: string; usuario: string } | null>(null);
   const [offlineWarning, setOfflineWarning] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [registrosHorario, setRegistrosHorario] = useState<FichajeHorario[]>([]);
   const esNavidad = esTemporadaNavidad(currentTime);
+
+  // Suscribirse a los fichajes cuando está abierta la vista de horario
+  useEffect(() => {
+    if (viewMode !== 'horario') return;
+    const unsub = subscribeRegistroHorario((items) => {
+      setRegistrosHorario(Array.isArray(items) ? items : []);
+    });
+    return () => unsub();
+  }, [viewMode]);
 
   // Suscribirse a la lista de usuarios para el selector de horario
   useEffect(() => {
@@ -235,6 +247,24 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
 
   const formattedTimeString = currentTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const formattedDateString = currentTime.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const hoyYYYYMMDD = `${currentTime.getFullYear()}-${String(currentTime.getMonth() + 1).padStart(2, '0')}-${String(currentTime.getDate()).padStart(2, '0')}`;
+  const hoyDDMMYYYY = `${String(currentTime.getDate()).padStart(2, '0')}/${String(currentTime.getMonth() + 1).padStart(2, '0')}/${currentTime.getFullYear()}`;
+
+  const { entradaHoy, salidaHoy } = useMemo(() => {
+    if (!selectedUserId) return { entradaHoy: null as FichajeHorario | null, salidaHoy: null as FichajeHorario | null };
+    const foundUser = userList.find(u => u.id === selectedUserId || (u as any)._docId === selectedUserId);
+    const idsValidos = new Set<string>([selectedUserId]);
+    if (foundUser?.id) idsValidos.add(foundUser.id);
+    if ((foundUser as any)?._docId) idsValidos.add((foundUser as any)._docId);
+
+    const delUsuarioHoy = registrosHorario.filter(
+      r => r.fecha === hoyYYYYMMDD && idsValidos.has(r.usuarioId)
+    );
+    return {
+      entradaHoy: delUsuarioHoy.find(r => r.tipo === 'entrada') || null,
+      salidaHoy: delUsuarioHoy.find(r => r.tipo === 'salida') || null
+    };
+  }, [selectedUserId, userList, registrosHorario, hoyYYYYMMDD]);
 
   return (
     <div 
@@ -385,25 +415,59 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
 
             {/* Botones Principales de Entrada y Salida */}
             <div className="grid grid-cols-1 gap-3 pt-2">
-              <button
-                type="button"
-                disabled={isSubmitting || !selectedUserId}
-                onClick={() => handleRegistrarHorario('entrada')}
-                className="w-full flex items-center justify-center gap-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-zinc-300 disabled:cursor-not-allowed text-white py-3.5 rounded-2xl font-black text-sm shadow-lg shadow-emerald-600/20 transition-all active:scale-95 cursor-pointer"
-              >
-                <ArrowRightCircle className="w-5 h-5 stroke-[2.5]" />
-                <span>Registrar entrada</span>
-              </button>
+              <div>
+                <button
+                  type="button"
+                  disabled={isSubmitting || !selectedUserId}
+                  onClick={() => handleRegistrarHorario('entrada')}
+                  className="w-full flex items-center justify-center gap-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-zinc-300 disabled:cursor-not-allowed text-white py-3.5 rounded-2xl font-black text-sm shadow-lg shadow-emerald-600/20 transition-all active:scale-95 cursor-pointer"
+                >
+                  <ArrowRightCircle className="w-5 h-5 stroke-[2.5]" />
+                  <span>Registrar entrada</span>
+                </button>
+                {selectedUserId && (
+                  <p className={`text-[11px] font-semibold flex items-center justify-center gap-1.5 mt-1.5 ${entradaHoy ? 'text-emerald-700' : 'text-red-600'}`}>
+                    {entradaHoy ? (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Entrada registrada hoy ({hoyDDMMYYYY}) a las {entradaHoy.hora}</span>
+                      </>
+                    ) : (
+                      <>
+                        <XCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>Hoy {hoyDDMMYYYY} no se ha registrado la entrada.</span>
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
 
-              <button
-                type="button"
-                disabled={isSubmitting || !selectedUserId}
-                onClick={() => handleRegistrarHorario('salida')}
-                className="w-full flex items-center justify-center gap-2.5 bg-red-600 hover:bg-red-700 disabled:bg-zinc-300 disabled:cursor-not-allowed text-white py-3.5 rounded-2xl font-black text-sm shadow-lg shadow-red-600/20 transition-all active:scale-95 cursor-pointer"
-              >
-                <ArrowLeftCircle className="w-5 h-5 stroke-[2.5]" />
-                <span>Registrar salida</span>
-              </button>
+              <div>
+                <button
+                  type="button"
+                  disabled={isSubmitting || !selectedUserId}
+                  onClick={() => handleRegistrarHorario('salida')}
+                  className="w-full flex items-center justify-center gap-2.5 bg-red-600 hover:bg-red-700 disabled:bg-zinc-300 disabled:cursor-not-allowed text-white py-3.5 rounded-2xl font-black text-sm shadow-lg shadow-red-600/20 transition-all active:scale-95 cursor-pointer"
+                >
+                  <ArrowLeftCircle className="w-5 h-5 stroke-[2.5]" />
+                  <span>Registrar salida</span>
+                </button>
+                {selectedUserId && (
+                  <p className={`text-[11px] font-semibold flex items-center justify-center gap-1.5 mt-1.5 ${salidaHoy ? 'text-emerald-700' : 'text-red-600'}`}>
+                    {salidaHoy ? (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Salida registrada hoy ({hoyDDMMYYYY}) a las {salidaHoy.hora}</span>
+                      </>
+                    ) : (
+                      <>
+                        <XCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>Hoy {hoyDDMMYYYY} no se ha registrado la salida.</span>
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
 

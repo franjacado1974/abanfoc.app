@@ -2104,3 +2104,10 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
   - `Facturas.tsx`: columnas `Cliente / Centro` (cliente arriba en negrita, centro debajo sin negrita) y `Título`.
   - `Partes.tsx`: columnas `Cliente / Centro` (manteniendo cliente `font-medium` de Regla 116 y centro debajo) e `Información del parte` (código de centro arriba y nº mantenimiento debajo).
   - `Certificados.tsx`: columnas `Tipo de Certificado` y `Cliente / Centro` (cliente arriba en negrita, centro debajo sin negrita).
+
+---
+
+## REGLA 159 — Blindaje de Aviso Visual de Entrada/Salida del Día en Fichaje Rápido (`App.tsx`)
+- **Indicador en Tiempo Real por Usuario (`subscribeRegistroHorario`)**:
+  - En `src/App.tsx` (vista `viewMode === 'horario'`), al seleccionar un usuario (`selectedUserId`), se consultan sus registros de hoy (`entradaHoy`, `salidaHoy`) mediante `subscribeRegistroHorario`.
+  - Debajo de **Registrar entrada** y **Registrar salida**, se muestra en **verde** con `<CheckCircle2 />` la hora exacta si ya se registró hoy, o en **rojo** con `<XCircle />` si hoy aún no se ha registrado la entrada o la salida.
