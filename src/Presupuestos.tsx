@@ -1724,8 +1724,8 @@ export default function Presupuestos() {
                       )}
                     </div>
                   </th>
-                  <th className="px-4 py-3 text-left">Cliente</th>
-                  <th className="px-4 py-3 text-left">Centro</th>
+                  <th className="px-4 py-3 text-left">Cliente / Centro</th>
+                  <th className="px-4 py-3 text-left">Título</th>
                   <th 
                     onClick={() => handleSort('estado')} 
                     className="px-4 py-3 text-left cursor-pointer hover:bg-zinc-300/80 transition-colors select-none group"
@@ -1765,11 +1765,11 @@ export default function Presupuestos() {
                         <p className="text-xs font-normal text-zinc-600">{formatFecha(p.fechaCreacion)}</p>
                       </td>
                       <td className="px-4 py-2.5">
-                        <p className="text-sm text-zinc-800 font-normal">{p.nombreCliente || 'Cliente'}</p>
+                        <p className="text-sm font-bold text-zinc-800">{p.nombreCliente || 'Cliente'}</p>
+                        <p className="text-xs font-normal text-zinc-500 mt-0.5">{nombreCentro || '—'}</p>
                       </td>
                       <td className="px-4 py-2.5">
-                        <p className="text-sm font-bold text-zinc-800">{nombreCentro || '—'}</p>
-                        <p title={p.titulo || ''} className="text-xs font-normal text-zinc-500 mt-0.5">{p.titulo}</p>
+                        <p title={p.titulo || ''} className="text-sm font-normal text-zinc-800">{p.titulo}</p>
                       </td>
                       <td className="px-4 py-2.5">
                         <div className="flex flex-col items-start gap-1">

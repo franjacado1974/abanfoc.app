@@ -5841,13 +5841,14 @@ export const generarAlbaranPDF = async (
   doc.setTextColor(40, 40, 40);
   doc.text(tituloDocPrincipal, pageWidth - 14, headerY + 35.5, { align: 'right' });
 
-  // Mostrar el título del albarán si existe
+  // Mostrar el título del albarán si existe (sin etiquetas "(SIN VALORAR)" o "(VALORADO)")
   let rightSideY = headerY + 42;
-  if (titulo) {
+  const tituloLimpio = (titulo || '').replace(/\s*\((?:SIN\s+VALORAR|VALORADO)\)\s*/gi, ' ').trim();
+  if (tituloLimpio) {
     doc.setFontSize(9);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(100, 100, 100);
-    doc.text(`${titulo}`, pageWidth - 14, rightSideY, { align: 'right' });
+    doc.text(`${tituloLimpio}`, pageWidth - 14, rightSideY, { align: 'right' });
     rightSideY += 5.5;
   }
 

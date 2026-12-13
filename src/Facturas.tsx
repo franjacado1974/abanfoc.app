@@ -4,7 +4,7 @@ import {
   ArrowLeft, Receipt, Download, Search, CheckCircle2, Clock, AlertCircle,
   FileText, Trash2, Plus, Building2, Save, Edit, Copy, X,
   ArrowUp, ArrowDown, ArrowUpDown, Signature, CreditCard, Check,
-  Wand2, Calendar, MapPin, QrCode
+  Wand2, Calendar, QrCode
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -1699,8 +1699,8 @@ export default function Facturas() {
                           )}
                         </div>
                       </th>
-                      <th className="px-4 py-3 text-left">Cliente</th>
-                      <th className="px-4 py-3 text-left">Centro / Concepto</th>
+                      <th className="px-4 py-3 text-left">Cliente / Centro</th>
+                      <th className="px-4 py-3 text-left">Título</th>
                       <th
                         onClick={() => handleSort('estado')}
                         className="w-px whitespace-nowrap px-4 py-3 text-left cursor-pointer hover:bg-zinc-300/80 transition-colors select-none group"
@@ -1774,24 +1774,32 @@ export default function Facturas() {
                             </span>
                           </td>
 
-                          {/* Cliente */}
+                          {/* Cliente / Centro */}
                           <td className="px-4 py-2.5 text-xs text-slate-700">
-                            <div className="flex items-center gap-1.5">
-                              <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                              <span className="font-medium truncate max-w-[180px]" title={fac.nombreCliente || cli?.nombre || fac.clienteNombreLibre || 'Cliente'}>
-                                {fac.nombreCliente || cli?.nombre || fac.clienteNombreLibre || 'Cliente'}
-                              </span>
-                            </div>
+                            {(() => {
+                              const nomCli = fac.nombreCliente || cli?.nombre || fac.clienteNombreLibre || 'Cliente';
+                              const nomCen = cen?.nombre || fac.centroNombreLibre || '—';
+                              return (
+                                <div className="flex items-start gap-1.5">
+                                  <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                                  <div className="min-w-0">
+                                    <p className="text-sm font-bold text-slate-800 truncate max-w-[220px]" title={nomCli}>
+                                      {nomCli}
+                                    </p>
+                                    <p className="text-xs font-normal text-slate-500 mt-0.5 truncate max-w-[220px]" title={nomCen}>
+                                      {nomCen}
+                                    </p>
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </td>
 
-                          {/* Centro y Título */}
+                          {/* Título */}
                           <td className="px-4 py-2.5 text-xs text-slate-800">
-                            <div className="flex items-center gap-1.5">
-                              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                              <span className="font-medium truncate max-w-xs lg:max-w-md" title={fac.titulo || cen?.nombre || 'Factura de servicios'}>
-                                {fac.titulo || cen?.nombre || 'Factura de servicios'}
-                              </span>
-                            </div>
+                            <span className="font-normal text-sm text-slate-700 truncate block max-w-xs lg:max-w-md" title={fac.titulo || 'Factura de servicios'}>
+                              {fac.titulo || 'Factura de servicios'}
+                            </span>
                           </td>
 
                           {/* Estado con selector rápido */}

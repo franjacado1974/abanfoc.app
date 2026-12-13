@@ -3034,9 +3034,9 @@ if (fs.existsSync(pdfGenPath)) {
     }
   }
 
-  // REGLA 154: Blindaje de Identidad Visual (Salamandra negra/amarilla, favicon sin fondo y salamandra navideña)
+  // REGLA 154: Blindaje de Identidad Visual (Salamandra negra/amarilla, favicon sin fondo y escudo navideño 10 dic - 10 ene)
   const publicDir154 = path.join(__dirname, '..', 'public');
-  ['salamandra-negra.png', 'salamandra-negra-icon.png', 'salamandra-negra-favicon.png', 'salamandra-navidad.png'].forEach((img) => {
+  ['salamandra-negra.png', 'salamandra-negra-icon.png', 'salamandra-negra-favicon.png', 'escudo_navidad.png', 'logo_login_navidad.png'].forEach((img) => {
     if (!fs.existsSync(path.join(publicDir154, img))) {
       errors.push(`CRÍTICO: Falta el activo visual public/${img} (REGLA 154).`);
     }
@@ -3046,8 +3046,14 @@ if (fs.existsSync(pdfGenPath)) {
     errors.push('CRÍTICO: index.html debe mantener el favicon /salamandra-negra-favicon.png y los Apple Touch Icons /salamandra-negra-icon.png (REGLA 154).');
   }
   const app154 = fs.readFileSync(path.join(__dirname, '..', 'src', 'App.tsx'), 'utf8');
-  if (!app154.includes('esNavidad') || !app154.includes('/salamandra-navidad.png') || !app154.includes('/salamandra-negra.png')) {
-    errors.push('CRÍTICO: src/App.tsx debe mantener el cambio automático navideño esNavidad con /salamandra-navidad.png y /salamandra-negra.png (REGLA 154).');
+  if (!app154.includes('esTemporadaNavidad') || !app154.includes('/logo_login_navidad.png') || !app154.includes('/salamandra-negra.png')) {
+    errors.push('CRÍTICO: src/App.tsx debe mantener esTemporadaNavidad con /logo_login_navidad.png y /salamandra-negra.png (REGLA 154).');
+  }
+  if (fs.existsSync(sidebarPath)) {
+    const sb154 = fs.readFileSync(sidebarPath, 'utf8');
+    if (!sb154.includes('esTemporadaNavidad') || !sb154.includes('/escudo_navidad.png')) {
+      errors.push('CRÍTICO: Sidebar.tsx debe mantener esTemporadaNavidad con /escudo_navidad.png en el escudo superior (REGLA 154).');
+    }
   }
 
   // REGLA 155: Blindaje de Reordenación de Gestión (Clientes -> Centros -> Clientes potenciales -> Centros potenciales) y Promoción Conjunta
@@ -3074,8 +3080,8 @@ if (fs.existsSync(pdfGenPath)) {
     if (!pres155.includes('downloadingPdfRef') || !pres155.includes('if (downloadingPdfRef.current || pdfDownloadProgress?.active) return;')) {
       errors.push('CRÍTICO: Presupuestos.tsx debe mantener el bloqueo síncrono downloadingPdfRef para evitar doble descarga de PDF (REGLA 156).');
     }
-    if (!pres155.includes('text-sm font-bold text-zinc-800">{nombreCentro') || pres155.includes('<th className="px-4 py-3 text-left">Título</th>')) {
-      errors.push('CRÍTICO: Presupuestos.tsx debe mantener Centro en negrita con el título debajo y sin columna separada Título (REGLA 157).');
+    if (!pres155.includes('<th className="px-4 py-3 text-left">Cliente / Centro</th>') || !pres155.includes('text-sm font-bold text-zinc-800">{p.nombreCliente')) {
+      errors.push('CRÍTICO: Presupuestos.tsx debe mantener la columna Cliente / Centro (cliente en negrita y centro debajo) y la columna Título (REGLA 157).');
     }
   }
 
@@ -3095,6 +3101,55 @@ if (fs.existsSync(pdfGenPath)) {
     const ped157 = fs.readFileSync(pedPath157, 'utf8');
     if (ped157.includes('Wand2') || !ped157.includes('HandOptionsIcon') || !ped157.includes('onClick={() => setAccionesModalItem(ped)}')) {
       errors.push('CRÍTICO: Pedidos.tsx debe abrir acciones al pulsar cualquier parte de la fila con HandOptionsIcon y sin columna Wand2 (REGLA 157).');
+    }
+    if (!ped157.includes('Cliente / Centro') || !ped157.includes('Tipo de pedido')) {
+      errors.push('CRÍTICO: Pedidos.tsx debe mantener las columnas Cliente / Centro, Tipo de pedido y Título (REGLA 158).');
+    }
+  }
+
+  // REGLA 158: Albarán PDF limpio, Tarjeta 4 líneas en Reporte Anomalías, Buscador tolerante Catálogo y vistas Cliente / Centro
+  if (fs.existsSync(pdfGenPath)) {
+    const pdf158 = fs.readFileSync(pdfGenPath, 'utf8');
+    if (!pdf158.includes('const tituloLimpio = (titulo ||')) {
+      errors.push('CRÍTICO: pdfGenerator.ts debe limpiar (SIN VALORAR)/(VALORADO) del subtítulo del albarán (REGLA 158).');
+    }
+  }
+  if (fs.existsSync(repAnomPath146)) {
+    const rep158 = fs.readFileSync(repAnomPath146, 'utf8');
+    if (!rep158.includes('EMPRESA MANTENEDORA:') || !rep158.includes('TÉCNICO ASIGNADO:')) {
+      errors.push('CRÍTICO: pdfReporteAnomaliasGenerator.ts debe mantener la tarjeta de 4 líneas con FECHA, EMPRESA MANTENEDORA y TÉCNICO ASIGNADO en línea 1 (REGLA 158).');
+    }
+  }
+  const catPath158 = path.join(__dirname, '..', 'src', 'Catalogo.tsx');
+  if (fs.existsSync(catPath158)) {
+    const cat158 = fs.readFileSync(catPath158, 'utf8');
+    if (!cat158.includes('normalizarTexto') || !cat158.includes('distanciaEdicion')) {
+      errors.push('CRÍTICO: Catalogo.tsx debe mantener el buscador tolerante sin tildes y con distanciaEdicion (REGLA 158).');
+    }
+  }
+  if (fs.existsSync(albPath148)) {
+    const alb158 = fs.readFileSync(albPath148, 'utf8');
+    if (!alb158.includes('Empresa mantenedora') || !alb158.includes('Cliente / Centro')) {
+      errors.push('CRÍTICO: Albaranes.tsx debe mantener las columnas Empresa mantenedora y Cliente / Centro (REGLA 158).');
+    }
+  }
+  const facPath158 = path.join(__dirname, '..', 'src', 'Facturas.tsx');
+  if (fs.existsSync(facPath158)) {
+    const fac158 = fs.readFileSync(facPath158, 'utf8');
+    if (!fac158.includes('Cliente / Centro') || fac158.includes('MapPin')) {
+      errors.push('CRÍTICO: Facturas.tsx debe mantener Cliente / Centro y Título sin el import sin usar MapPin (REGLA 158).');
+    }
+  }
+  if (fs.existsSync(partesPath)) {
+    const pt158 = fs.readFileSync(partesPath, 'utf8');
+    if (!pt158.includes('Cliente / Centro') || !pt158.includes('Información del parte')) {
+      errors.push('CRÍTICO: Partes.tsx debe mantener las columnas Cliente / Centro e Información del parte (REGLA 158).');
+    }
+  }
+  if (fs.existsSync(certsPath)) {
+    const crt158 = fs.readFileSync(certsPath, 'utf8');
+    if (!crt158.includes('Tipo de Certificado') || !crt158.includes('Cliente / Centro')) {
+      errors.push('CRÍTICO: Certificados.tsx debe mantener las columnas Tipo de Certificado y Cliente / Centro (REGLA 158).');
     }
   }
 

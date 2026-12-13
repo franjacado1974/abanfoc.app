@@ -2046,15 +2046,16 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
 
 ---
 
-## REGLA 154 — Blindaje de Identidad Visual: Salamandra Negra con Manchas Amarillas, Favicon sin Fondo y Salamandra Navideña (`App.tsx`, `index.html`, `vite.config.ts`)
+## REGLA 154 — Blindaje de Identidad Visual: Salamandra Negra con Manchas Amarillas, Favicon sin Fondo y Escudo Navideño (`App.tsx`, `Sidebar.tsx`, `constants.ts`, `index.html`, `vite.config.ts`)
 - **Activos Oficiales en `public/`**:
-  - `public/salamandra-negra.png` (logo principal con fondo transparente), `public/salamandra-negra-favicon.png` (favicon sin fondo y recortado al contenido), `public/salamandra-negra-icon.png` (icono PWA/Apple Touch con fondo blanco) y `public/salamandra-navidad.png` (salamandra tumbada navideña con gorro de Papá Noel y fondo transparente).
+  - `public/salamandra-negra.png` (logo salamandra con fondo transparente), `public/salamandra-negra-favicon.png` (favicon sin fondo y recortado al contenido), `public/salamandra-negra-icon.png` (icono PWA/Apple Touch con fondo blanco), `public/escudo_navidad.png` (escudo con gorro de Papá Noel para Sidebar) y `public/logo_login_navidad.png` (logo ABANFOC con gorro en el escudo para inicio y login).
 - **Favicon e Iconos PWA (`index.html`, `vite.config.ts`)**:
   - `index.html` mantiene `<link rel="icon" type="image/png" href="/salamandra-negra-favicon.png" />` y Apple Touch Icons apuntando a `/salamandra-negra-icon.png`.
-  - `vite.config.ts` incluye `'salamandra-negra.png'`, `'salamandra-negra-icon.png'` y `'salamandra-navidad.png'` en `includeAssets` y `/salamandra-negra-icon.png` en los iconos del manifest.
-- **Modo Navideño Automático en Inicio y Login (`src/App.tsx`)**:
-  - En el componente `Login`, `esNavidad` evalúa `currentTime.getMonth() === 11 || (currentTime.getMonth() === 0 && currentTime.getDate() <= 6)` (del 1 de diciembre al 6 de enero).
-  - En las vistas `viewMode === 'cards'` y `viewMode === 'login'`, cuando `esNavidad` es `true`, se muestra `/salamandra-navidad.png` (`h-20 w-28 object-contain`) junto a `APP_VERSION`; el resto del año vuelve automáticamente a `/salamandra-negra.png`.
+  - `vite.config.ts` incluye `'salamandra-negra.png'`, `'salamandra-negra-icon.png'`, `'escudo_navidad.png'` y `'logo_login_navidad.png'` en `includeAssets` y `/salamandra-negra-icon.png` en los iconos del manifest.
+- **Modo Navideño Automático en Escudo (10 de diciembre al 10 de enero, `src/constants.ts`, `src/App.tsx`, `src/components/Sidebar.tsx`)**:
+  - `esTemporadaNavidad` en `src/constants.ts` devuelve `true` automáticamente cada año del **10 de diciembre al 10 de enero** inclusive (`(mes === 11 && dia >= 10) || (mes === 0 && dia <= 10)`).
+  - En esas fechas, `App.tsx` (`cards` y `login`) muestra `/logo_login_navidad.png` y `Sidebar.tsx` (expandido y colapsado) muestra `/escudo_navidad.png`; fuera de ese rango vuelven automáticamente a sus logos normales.
+  - Abajo junto a `APP_VERSION` en `App.tsx` (`cards` y `login`) se muestra siempre `/salamandra-negra.png`.
 
 ---
 
@@ -2086,3 +2087,20 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
   - Se elimina la columna independiente `Título`; la columna `Centro` muestra el nombre del centro en negrita (`font-bold`) y el título del presupuesto debajo (`text-xs font-normal`), y las filas de la lista mantienen tipografía limpia sin negritas (`font-normal`).
 - **Apertura de Acciones por Fila en Pedidos (`src/Pedidos.tsx`)**:
   - Se elimina la columna `Acciones` con la varita (`Wand2`); toda la fila `<tr>` abre el modal de acciones (`onClick={() => setAccionesModalItem(ped)}`) y la cabecera del modal utiliza `<HandOptionsIcon />`.
+
+---
+
+## REGLA 158 — Blindaje de Albarán PDF Limpio, Tarjeta 4 Líneas en Reporte de Anomalías, Buscador Tolerante en Catálogo y Vistas `Cliente / Centro` (`pdfGenerator.ts`, `Partes.tsx`, `pdfReporteAnomaliasGenerator.ts`, `Catalogo.tsx`, `Presupuestos.tsx`, `Pedidos.tsx`, `Albaranes.tsx`, `Facturas.tsx`, `Certificados.tsx`)
+- **Subtítulo Limpio en Albaranes PDF (`src/pdfGenerator.ts`, `src/Partes.tsx`)**:
+  - `generarAlbaranPDF` elimina cualquier etiqueta `(SIN VALORAR)` o `(VALORADO)` de `titulo` (`tituloLimpio`) antes de imprimirlo debajo de `ALBARÁN DE TRABAJO`; `Partes.tsx` envía `'ALBARÁN DE REVISIÓN'`.
+- **Tarjeta de 4 Líneas en Reporte de Anomalías (`src/pdfReporteAnomaliasGenerator.ts`)**:
+  - La tarjeta superior muestra exactamente 4 líneas adaptables: 1) `FECHA:` + `EMPRESA MANTENEDORA:` + `TÉCNICO ASIGNADO:`; 2) `CLIENTE:`; 3) `CENTRO:` + `Nº MANTENIMIENTO:`; 4) `DIRECCIÓN:`.
+- **Buscador Tolerante sin Tildes ni Fallos en Catálogo (`src/Catalogo.tsx`)**:
+  - `filteredArticulos` utiliza `normalizarTexto` (NFD sin diacríticos) y `distanciaEdicion` para encontrar artículos aunque falten tildes o haya pequeños fallos tipográficos.
+- **Unificación de Columnas `Cliente / Centro` en Tablas**:
+  - `Presupuestos.tsx`: columnas `Cliente / Centro` (cliente en negrita, centro debajo) y `Título` (texto limpio sin negritas).
+  - `Pedidos.tsx`: columnas `Cliente / Centro`, `Tipo de pedido` y `Título`.
+  - `Albaranes.tsx`: cabeceras `Empresa mantenedora` y `Cliente / Centro` (cliente arriba en negrita, centro debajo sin negrita).
+  - `Facturas.tsx`: columnas `Cliente / Centro` (cliente arriba en negrita, centro debajo sin negrita) y `Título`.
+  - `Partes.tsx`: columnas `Cliente / Centro` (manteniendo cliente `font-medium` de Regla 116 y centro debajo) e `Información del parte` (código de centro arriba y nº mantenimiento debajo).
+  - `Certificados.tsx`: columnas `Tipo de Certificado` y `Cliente / Centro` (cliente arriba en negrita, centro debajo sin negrita).

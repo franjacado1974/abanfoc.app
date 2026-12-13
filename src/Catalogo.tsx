@@ -490,18 +490,47 @@ export default function Catalogo({ isTecnicoMode = false, userRole, user }: Cata
     ? articulos.filter(a => a.revisable)
     : articulos.filter(a => !a.revisable);
 
+  const normalizarTexto = (txt: string) =>
+    (txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  const distanciaEdicion = (a: string, b: string): number => {
+    const m = a.length;
+    const n = b.length;
+    const dp = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) {
+      let prev = dp[0];
+      dp[0] = i;
+      for (let j = 1; j <= n; j++) {
+        const tmp = dp[j];
+        dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[j], dp[j - 1]);
+        prev = tmp;
+      }
+    }
+    return dp[n];
+  };
+
   const filteredArticulos = articulosList.filter(a => {
-    const q = searchTerm.toLowerCase().trim();
+    const q = normalizarTexto(searchTerm).trim();
     if (!q) return true;
-    return (
-      (a.nombre || '').toLowerCase().includes(q) ||
-      (a.codigo || '').toLowerCase().includes(q) ||
-      (a.familia || '').toLowerCase().includes(q) ||
-      (a.tipo || '').toLowerCase().includes(q) ||
-      (a.modelo || '').toLowerCase().includes(q) ||
-      (a.estado || '').toLowerCase().includes(q) ||
-      (a.observaciones || '').toLowerCase().includes(q)
-    );
+    const haystack = normalizarTexto([
+      a.nombre,
+      a.codigo,
+      a.familia,
+      a.tipo,
+      a.modelo,
+      a.estado,
+      a.observaciones
+    ].filter(Boolean).join(' '));
+    if (haystack.includes(q)) return true;
+
+    const queryWords = q.split(/\s+/).filter(Boolean);
+    const tokens = haystack.split(/[^a-z0-9]+/).filter(Boolean);
+    return queryWords.every(w => {
+      if (haystack.includes(w)) return true;
+      if (w.length < 4) return false;
+      const maxDist = w.length >= 7 ? 2 : 1;
+      return tokens.some(t => Math.abs(t.length - w.length) <= maxDist && distanciaEdicion(w, t) <= maxDist);
+    });
   });
 
   const articulosAMostrar = useMemo(() => {

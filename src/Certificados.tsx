@@ -641,7 +641,7 @@ export default function Certificados() {
             {/* Cabecera con color */}
             <div className="hidden md:flex items-center bg-zinc-200/90 border-b border-zinc-300 px-4 py-3 text-[11px] font-extrabold uppercase tracking-wider text-zinc-700 min-w-[780px]">
               <div className="w-52 shrink-0 pr-2">Nº Certificado</div>
-              <div className="w-36 shrink-0">Tipo / Categoría</div>
+              <div className="w-40 shrink-0 pr-2">Tipo de Certificado</div>
               <div className="w-28 shrink-0">Fecha</div>
               <div className="flex-1 min-w-0 pr-4">Cliente / Centro</div>
               <div className="w-28 shrink-0">Estado</div>
@@ -746,7 +746,7 @@ export default function Certificados() {
                         <span className="text-[11px] font-mono font-medium text-slate-700 bg-white border border-zinc-200/80 px-2 py-0.5 rounded shadow-2xs whitespace-nowrap">{cert.numeroMantenimiento}</span>
                         {cert.esManual && <span className="text-[9px] font-bold text-blue-600 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded uppercase whitespace-nowrap">Manual</span>}
                       </div>
-                      <div className="w-36 shrink-0 pr-2">
+                      <div className="w-40 shrink-0 pr-2">
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold truncate max-w-full ${catInfo.colorBadge}`}>
                           {catInfo.nombre.replace('Certificado de ', '').replace('Certificado ', '')}
                         </span>
@@ -756,11 +756,11 @@ export default function Certificados() {
                         {new Date(cert.fechaCreacion).toLocaleDateString()}
                       </div>
                       <div className="flex-1 min-w-0 pr-4">
-                        <p className="text-sm font-medium text-zinc-800 truncate group-hover:text-blue-900 transition-colors">
-                          {cert.tituloCertificado || cliente?.nombre || 'Desconocido'}
+                        <p className="text-sm font-bold text-zinc-800 truncate group-hover:text-blue-900 transition-colors">
+                          {cliente?.nombre || 'Desconocido'}
                         </p>
-                        <p className="text-xs text-zinc-500 truncate">
-                          {cliente?.nombre ? `${cliente.nombre} · ${centro?.nombre || 'Sin centro'}` : (centro?.nombre || 'Sin centro')}
+                        <p className="text-xs font-normal text-zinc-500 truncate mt-0.5">
+                          {centro?.nombre || 'Sin centro'}
                         </p>
                       </div>
                       <div className="w-28 shrink-0">

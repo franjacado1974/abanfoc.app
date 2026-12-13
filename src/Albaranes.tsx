@@ -1319,7 +1319,7 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro, em
                       <span>Tipo</span>
                     </th>
                     <th className="w-px whitespace-nowrap px-4 py-3 text-left">
-                      <span>Empresa</span>
+                      <span>Empresa mantenedora</span>
                     </th>
                     <th 
                       onClick={() => handleSort('centro')} 
@@ -1327,7 +1327,7 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro, em
                       title="Ordenar por centro/cliente"
                     >
                       <div className="inline-flex items-center gap-1.5">
-                        <span>Centro</span>
+                        <span>Cliente / Centro</span>
                         {sortField === 'centro' ? (
                           sortOrder === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-red-600 stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-red-600 stroke-[2.5]" />
                         ) : (
@@ -1427,12 +1427,19 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro, em
                           })()}
                         </td>
                         <td className="px-4 py-4 text-xs text-slate-600">
-                          <div className="flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span className="font-medium text-slate-700 truncate max-w-[200px]" title={centro?.nombre || alb.centroNombreLibre || cliente?.nombre || alb.clienteNombreLibre || 'Desconocido'}>
-                              {centro?.nombre || alb.centroNombreLibre || cliente?.nombre || alb.clienteNombreLibre || 'Desconocido'}
-                            </span>
-                          </div>
+                          {(() => {
+                            const nomCli = cliente?.nombre || alb.clienteNombreLibre || centro?.nombre || alb.centroNombreLibre || 'Desconocido';
+                            const nomCen = centro?.nombre || alb.centroNombreLibre || '—';
+                            return (
+                              <div className="flex items-start gap-1.5">
+                                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                                <div className="min-w-0">
+                                  <p className="text-sm font-bold text-slate-800 truncate max-w-[220px]" title={nomCli}>{nomCli}</p>
+                                  <p className="text-xs font-normal text-slate-500 mt-0.5 truncate max-w-[220px]" title={nomCen}>{nomCen}</p>
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="px-4 py-4 text-xs text-slate-800">
                           <span className="font-medium truncate block max-w-xs lg:max-w-md" title={alb.titulo || '—'}>

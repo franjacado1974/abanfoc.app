@@ -1031,7 +1031,7 @@ export default function Partes() {
             : undefined;
           await generarAlbaranPDF(
             cliente, centro, equiposTodos, numMantAlb, tecnicoNombre,
-            firmaClienteAlb, firmaTecnicoAlb, nombreFirmanteAlb, itemsSinValorar, empresaSeleccionada, false, 'ALBARÁN DE REVISIÓN (SIN VALORAR)', parte.periodicidad, sistemasDelCentro, numeroPedido, fechaAlb, true
+            firmaClienteAlb, firmaTecnicoAlb, nombreFirmanteAlb, itemsSinValorar, empresaSeleccionada, false, 'ALBARÁN DE REVISIÓN', parte.periodicidad, sistemasDelCentro, numeroPedido, fechaAlb, true
           );
         }
         if (downloadOptions.albaranValorado) {
@@ -1050,7 +1050,7 @@ export default function Partes() {
           }
           await generarAlbaranPDF(
             cliente, centro, equiposTodos, numMantAlb, tecnicoNombre,
-            firmaClienteAlb, firmaTecnicoAlb, nombreFirmanteAlb, itemsAlbaranGuardado, empresaAbanfoc || empresaSeleccionada, false, 'ALBARÁN DE REVISIÓN (VALORADO)', parte.periodicidad, sistemasDelCentro, numeroPedido, fechaAlb, false
+            firmaClienteAlb, firmaTecnicoAlb, nombreFirmanteAlb, itemsAlbaranGuardado, empresaAbanfoc || empresaSeleccionada, false, 'ALBARÁN DE REVISIÓN', parte.periodicidad, sistemasDelCentro, numeroPedido, fechaAlb, false
           );
         }
       }
@@ -1436,7 +1436,7 @@ export default function Partes() {
                     >
                       <div className="inline-flex items-center gap-1.5">
                         <Building2 className="w-3.5 h-3.5 text-zinc-500" />
-                        <span>Cliente</span>
+                        <span>Cliente / Centro</span>
                         {sortField === 'cliente' ? (
                           sortOrder === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-red-600 stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-red-600 stroke-[2.5]" />
                         ) : (
@@ -1451,7 +1451,7 @@ export default function Partes() {
                     >
                       <div className="inline-flex items-center gap-1.5">
                         <Building2 className="w-3.5 h-3.5 text-zinc-500" />
-                        <span>Centro</span>
+                        <span>Información del parte</span>
                         {sortField === 'centro' ? (
                           sortOrder === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-red-600 stroke-[2.5]" /> : <ArrowDown className="w-3.5 h-3.5 text-red-600 stroke-[2.5]" />
                         ) : (
@@ -1520,23 +1520,21 @@ export default function Partes() {
                         className={`transition-all duration-150 group cursor-pointer ${index % 2 === 0 ? 'bg-white' : 'bg-slate-100/80'} hover:bg-amber-100/90 hover:shadow-xs`}
                       >
                         <td className="px-6 py-2.5">
-                          <div className="flex items-center gap-2">
-                            <div>
-                              <p className="font-medium text-zinc-800 text-sm">
-                                {cliente?.nombre || '—'}
-                              </p>
-                              {cliente?.cif && (
-                                <p className="text-[10px] text-zinc-400 mt-0.5">{cliente.cif}</p>
-                              )}
-                            </div>
+                          <div>
+                            <p className="font-medium text-zinc-800 text-sm">
+                              {cliente?.nombre || '—'}
+                            </p>
+                            <p className="text-xs font-normal text-zinc-500 mt-0.5">
+                              {centro?.nombre || parte.nombreCentro || '—'}
+                            </p>
                           </div>
                         </td>
                         <td className="px-6 py-2.5">
-                          <p className="font-medium text-zinc-800 text-sm">
-                            {centro?.nombre || parte.nombreCentro || '—'}
+                          <p className="text-xs font-mono font-medium text-zinc-700">
+                            {centro?.id || '—'}
                           </p>
-                          <p className="text-[10px] text-zinc-400 font-mono mt-0.5">
-                            {centro?.id ? `${centro.id} - ` : ''}<span className="text-blue-600 font-bold">Parte: {(parte as any).numeroMantenimiento || parte.id}</span>
+                          <p className="text-[11px] font-mono text-blue-600 font-bold mt-0.5">
+                            {(parte as any).numeroMantenimiento || parte.id}
                           </p>
                         </td>
                         <td className="px-6 py-2.5">

@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Search, X, Plus, Clock, CheckCircle, FileText, Trash2, Edit, Save,
   ChevronDown, ArrowLeft, Wrench, HardHat, ReceiptText, Gauge,
-  ArrowUp, ArrowDown, ArrowUpDown, Calendar, MapPin, Building2
+  ArrowUp, ArrowDown, ArrowUpDown, Calendar, Building2
 } from 'lucide-react';
 import { HandOptionsIcon } from './components/HandOptionsIcon';
 import { 
@@ -736,9 +736,9 @@ export default function Pedidos() {
                           )}
                         </div>
                       </th>
-                      <th className="px-4 py-3 text-left">Cliente</th>
-                      <th className="px-4 py-3 text-left">Centro</th>
-                      <th className="px-4 py-3 text-left">Título / Trabajo</th>
+                      <th className="px-4 py-3 text-left">Cliente / Centro</th>
+                      <th className="w-px whitespace-nowrap px-4 py-3 text-left">Tipo de pedido</th>
+                      <th className="px-4 py-3 text-left">Título</th>
                       <th
                         onClick={() => handleSort('estado')}
                         className="w-px whitespace-nowrap px-4 py-3 text-left cursor-pointer hover:bg-zinc-300/80 transition-colors select-none group"
@@ -801,47 +801,46 @@ export default function Pedidos() {
                             </span>
                           </td>
 
-                          {/* Cliente */}
+                          {/* Cliente / Centro */}
                           <td className="px-4 py-2.5 text-xs text-slate-700">
-                            <div className="flex items-center gap-1.5">
-                              <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                              <span className="font-medium truncate max-w-[180px]" title={nombreCliente}>{nombreCliente}</span>
+                            <div className="flex items-start gap-1.5">
+                              <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-slate-800 truncate max-w-[220px]" title={nombreCliente}>{nombreCliente}</p>
+                                <p className="text-xs font-normal text-slate-500 mt-0.5 truncate max-w-[220px]" title={nombreCentro}>{nombreCentro}</p>
+                              </div>
                             </div>
                           </td>
 
-                          {/* Centro */}
-                          <td className="px-4 py-2.5 text-xs text-slate-600">
-                            <div className="flex items-center gap-1.5">
-                              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                              <span className="truncate max-w-[180px]" title={nombreCentro}>{nombreCentro}</span>
-                            </div>
-                          </td>
-
-                          {/* Título y Tipo de Trabajo */}
-                          <td className="px-4 py-2.5 text-xs text-slate-800">
-                            <div className="flex items-center gap-2">
-                              {ped.tipoPedido && (
-                                <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 ${
-                                  ped.tipoPedido === 'Reparación'
-                                    ? 'bg-amber-50 text-amber-800 border-amber-300'
-                                    : ped.tipoPedido === 'Instalación'
-                                    ? 'bg-indigo-50 text-indigo-800 border-indigo-300'
-                                    : 'bg-sky-50 text-sky-800 border-sky-300'
-                                }`}>
-                                  {ped.tipoPedido === 'Reparación' ? (
-                                    <Wrench className="w-2.5 h-2.5 text-amber-600" />
-                                  ) : ped.tipoPedido === 'Instalación' ? (
-                                    <HardHat className="w-2.5 h-2.5 text-indigo-600" />
-                                  ) : (
-                                    <Gauge className="w-2.5 h-2.5 text-sky-600" />
-                                  )}
-                                  {ped.tipoPedido}
-                                </span>
-                              )}
-                              <span className="font-medium truncate max-w-xs lg:max-w-md" title={ped.titulo}>
-                                {ped.titulo}
+                          {/* Tipo de pedido */}
+                          <td className="w-px whitespace-nowrap px-4 py-2.5 text-xs">
+                            {ped.tipoPedido ? (
+                              <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 ${
+                                ped.tipoPedido === 'Reparación'
+                                  ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                  : ped.tipoPedido === 'Instalación'
+                                  ? 'bg-indigo-50 text-indigo-800 border-indigo-300'
+                                  : 'bg-sky-50 text-sky-800 border-sky-300'
+                              }`}>
+                                {ped.tipoPedido === 'Reparación' ? (
+                                  <Wrench className="w-2.5 h-2.5 text-amber-600" />
+                                ) : ped.tipoPedido === 'Instalación' ? (
+                                  <HardHat className="w-2.5 h-2.5 text-indigo-600" />
+                                ) : (
+                                  <Gauge className="w-2.5 h-2.5 text-sky-600" />
+                                )}
+                                {ped.tipoPedido}
                               </span>
-                            </div>
+                            ) : (
+                              <span className="text-slate-300">—</span>
+                            )}
+                          </td>
+
+                          {/* Título */}
+                          <td className="px-4 py-2.5 text-xs text-slate-800">
+                            <span className="font-medium block truncate max-w-xs lg:max-w-md" title={ped.titulo}>
+                              {ped.titulo}
+                            </span>
                           </td>
 
                           {/* Estado + Albarán vinculado */}

@@ -84,7 +84,7 @@ import {
   type VehiculoItem,
   type NotaBlocItem
 } from './firebase';
-import { APP_VERSION } from './constants';
+import { APP_VERSION, esTemporadaNavidad } from './constants';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
 interface Usuario {
@@ -114,7 +114,7 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
   const [successData, setSuccessData] = useState<{ tipo: 'entrada' | 'salida'; hora: string; usuario: string } | null>(null);
   const [offlineWarning, setOfflineWarning] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
-  const esNavidad = currentTime.getMonth() === 11 || (currentTime.getMonth() === 0 && currentTime.getDate() <= 6);
+  const esNavidad = esTemporadaNavidad(currentTime);
 
   // Suscribirse a la lista de usuarios para el selector de horario
   useEffect(() => {
@@ -246,7 +246,7 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
         <div className="bg-white/90 backdrop-blur-md p-6 sm:p-8 rounded-3xl shadow-2xl w-full max-w-md border border-white/30 text-center animate-in fade-in zoom-in-95 duration-200">
           <div className="flex flex-col items-center mb-6">
             <img 
-              src={appLogo} 
+              src={esNavidad ? '/logo_login_navidad.png' : appLogo} 
               alt="Logo" 
               className="h-14 sm:h-16 mb-2 object-contain" 
               onError={(e) => { (e.target as HTMLImageElement).src = '/favicon.png'; }} 
@@ -310,11 +310,7 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
           </div>
 
           <div className="flex items-center justify-center gap-2 mt-6 text-zinc-400 text-xs">
-            <img
-              src={esNavidad ? '/salamandra-navidad.png' : '/salamandra-negra.png'}
-              alt="salamandra"
-              className={esNavidad ? 'h-20 w-28 object-contain' : 'h-8 w-8 object-contain'}
-            />
+            <img src="/salamandra-negra.png" alt="salamandra" className="h-8 w-8 object-contain" />
             <span>{APP_VERSION}</span>
           </div>
         </div>
@@ -434,7 +430,7 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
           </div>
 
           <div className="flex flex-col items-center mb-6">
-            <img src={appLogo} alt="Logo" className="h-12 sm:h-14 md:h-16 mb-4 sm:mb-6 object-contain" onError={(e) => { (e.target as HTMLImageElement).src = '/favicon.png'; }} />
+            <img src={esNavidad ? '/logo_login_navidad.png' : appLogo} alt="Logo" className="h-12 sm:h-14 md:h-16 mb-4 sm:mb-6 object-contain" onError={(e) => { (e.target as HTMLImageElement).src = '/favicon.png'; }} />
             <h2 className="text-xl sm:text-2xl font-bold text-zinc-900 text-center">acceso al sistema</h2>
             <p className="text-zinc-500 text-sm text-center">introduce tus credenciales para continuar</p>
           </div>
@@ -458,11 +454,7 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
             <button type="submit" className="w-full bg-black hover:bg-zinc-800 text-white py-3.5 sm:py-4 rounded-xl sm:rounded-2xl font-bold shadow-lg transition-all active:scale-95 cursor-pointer">Entrar</button>
           </form>
           <div className="flex items-center justify-center gap-2 mt-4 text-zinc-400 text-xs">
-            <img
-              src={esNavidad ? '/salamandra-navidad.png' : '/salamandra-negra.png'}
-              alt="salamandra"
-              className={esNavidad ? 'h-20 w-28 object-contain' : 'h-10 w-10 object-contain'}
-            />
+            <img src="/salamandra-negra.png" alt="salamandra" className="h-10 w-10 object-contain" />
             <span>{APP_VERSION}</span>
           </div>
         </div>

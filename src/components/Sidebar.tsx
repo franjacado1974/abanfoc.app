@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { db } from '../firebase';
-import { APP_VERSION } from '../constants';
+import { APP_VERSION, esTemporadaNavidad } from '../constants';
 import { SombrillaIcon } from './CalendarioVacaciones';
 
 interface SidebarProps {
@@ -464,7 +464,7 @@ export default function Sidebar({ user, onLogout, appLogo }: SidebarProps) {
       <div className="flex items-center justify-center px-4 py-5 border-b border-zinc-900 shrink-0">
         {!collapsed && (
           <div className="flex flex-col items-center gap-2 w-full overflow-hidden py-1">
-            <img src={displayLogo} alt="Logo" className="h-16 w-16 object-contain" onError={(e) => { (e.target as HTMLImageElement).src = '/favicon.png'; }} />
+            <img src={esTemporadaNavidad() ? '/escudo_navidad.png' : displayLogo} alt="Logo" className={esTemporadaNavidad() ? 'h-24 w-24 object-contain' : 'h-16 w-16 object-contain'} onError={(e) => { (e.target as HTMLImageElement).src = '/favicon.png'; }} />
             <div className="text-center flex flex-col items-center">
               <p className="text-lg font-black tracking-wider text-red-600 leading-tight">ABANFOC</p>
               <p className="text-xs text-white/90 font-semibold mt-0.5 mb-1 flex items-center justify-center gap-1">
@@ -530,7 +530,7 @@ export default function Sidebar({ user, onLogout, appLogo }: SidebarProps) {
         )}
         {collapsed && (
           <div className="flex flex-col items-center gap-1.5">
-            <img src={displayLogo} alt="Logo" className="h-9 w-9 object-contain" onError={(e) => { (e.target as HTMLImageElement).src = '/favicon.png'; }} />
+            <img src={esTemporadaNavidad() ? '/escudo_navidad.png' : displayLogo} alt="Logo" className={esTemporadaNavidad() ? 'h-12 w-12 object-contain' : 'h-9 w-9 object-contain'} onError={(e) => { (e.target as HTMLImageElement).src = '/favicon.png'; }} />
             {['super-administrador', 'administrador', 'editor', 'visualizador', 'tecnico'].includes(userRole) && (
               <button
                 type="button"

@@ -348,7 +348,7 @@ export const generarReporteAnomaliasPDF = async (
 
   y += 4;
 
-  // --- TARJETA DE INFORMACIÓN CLIENTE / CENTRO / MANTENIMIENTO ---
+  // --- TARJETA DE INFORMACIÓN (4 LÍNEAS ADAPTABLES) ---
   const boxWidth = pageWidth - (margin * 2);
   const boxHeight = 23;
   doc.setFillColor(248, 250, 252); // slate-50
@@ -356,71 +356,114 @@ export const generarReporteAnomaliasPDF = async (
   doc.setLineWidth(0.3);
   doc.roundedRect(margin, y, boxWidth, boxHeight, 2, 2, 'FD');
 
-  const colWidth = boxWidth / 2;
-
-  // Columna Izquierda: Cliente y Centro
   const leftX = margin + 4;
-  let textY = y + 5;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  doc.setTextColor(51, 65, 85);
-  doc.text('CLIENTE:', leftX, textY);
-  doc.setFont('helvetica', 'normal');
-  const clienteNombre = String(cliente?.nombre || cliente?.razonSocial || 'Cliente no especificado').substring(0, 75);
-  doc.text(clienteNombre, leftX + 16, textY);
-
-  textY += 4.5;
-  doc.setFont('helvetica', 'bold');
-  doc.text('CENTRO:', leftX, textY);
-  doc.setFont('helvetica', 'normal');
-  const centroNombre = String(centro?.nombre || 'Centro no especificado').substring(0, 75);
-  doc.text(centroNombre, leftX + 16, textY);
-
-  textY += 4.5;
-  doc.setFont('helvetica', 'bold');
-  doc.text('DIRECCIÓN:', leftX, textY);
-  doc.setFont('helvetica', 'normal');
-  const direccion = `${centro?.direccion || ''}${centro?.poblacion ? ', ' + centro.poblacion : ''}`.trim() || '-';
-  doc.text(direccion.substring(0, 75), leftX + 18, textY);
-
-  textY += 4.5;
-  doc.setFont('helvetica', 'bold');
-  doc.text('MANTENEDOR:', leftX, textY);
-  doc.setFont('helvetica', 'normal');
-  const empNombre = String(empData?.nombre || 'ABANFOC S.L.').substring(0, 75);
-  doc.text(empNombre, leftX + 22, textY);
-
-  // Columna Derecha: Datos de la Revisión
-  const rightX = margin + colWidth + 4;
-  textY = y + 5;
-  doc.setFont('helvetica', 'bold');
-  doc.text('Nº MANTENIMIENTO:', rightX, textY);
-  doc.setFont('helvetica', 'normal');
-  doc.text(String(numeroMantenimiento || '-'), rightX + 34, textY);
-
+  const rightEdge = margin + boxWidth - 4;
   const { fechaStr: fechaRevisionFinal } = obtenerUltimaFechaRevision(
     equiposTodos,
     checklistItemsPorSistema,
     fechaRevision
   );
+  const fechaStr = formatFechaEsReporte(fechaRevisionFinal || String(fechaRevision || '-'));
+  const empNombre = String(empData?.nombre || 'ABANFOC S.L.');
+  const tecnicoStr = String(tecnicoNombre || 'Técnico');
+  const clienteNombre = String(cliente?.nombre || cliente?.razonSocial || 'Cliente no especificado');
+  const centroNombre = String(centro?.nombre || 'Centro no especificado');
+  const numMantStr = String(numeroMantenimiento || '-');
+  const direccion = `${centro?.direccion || ''}${centro?.poblacion ? ', ' + centro.poblacion : ''}`.trim() || '-';
 
-  textY += 4.5;
-  doc.setFont('helvetica', 'bold');
-  doc.text('FECHA REVISIÓN:', rightX, textY);
-  doc.setFont('helvetica', 'normal');
-  doc.text(formatFechaEsReporte(fechaRevisionFinal || String(fechaRevision || '-')), rightX + 34, textY);
+  doc.setFontSize(7.5);
+  doc.setTextColor(51, 65, 85);
 
-  textY += 4.5;
+  // Línea 1: FECHA + EMPRESA MANTENEDORA + TÉCNICO ASIGNADO (en la misma línea)
+  let textY = y + 5.2;
   doc.setFont('helvetica', 'bold');
-  doc.text('TÉCNICO ASIGNADO:', rightX, textY);
+  const lblFecha = 'FECHA:';
+  doc.text(lblFecha, leftX, textY);
+  const lblFechaW = doc.getTextWidth(lblFecha);
   doc.setFont('helvetica', 'normal');
-  doc.text(String(tecnicoNombre || 'Técnico'), rightX + 34, textY);
+  const valFechaX = leftX + lblFechaW + 2;
+  doc.text(fechaStr, valFechaX, textY);
+  const fechaEndX = valFechaX + doc.getTextWidth(fechaStr);
 
-  textY += 4.5;
+  const lblTec = 'TÉCNICO ASIGNADO:';
   doc.setFont('helvetica', 'bold');
-  doc.text('CIF CLIENTE:', rightX, textY);
+  const lblTecW = doc.getTextWidth(lblTec);
   doc.setFont('helvetica', 'normal');
-  doc.text(String(cliente?.cif || cliente?.nif || '-'), rightX + 34, textY);
+  const valTecW = doc.getTextWidth(tecnicoStr);
+  const tecBlockX = Math.max(fechaEndX + 80, rightEdge - (lblTecW + 2 + valTecW));
+  doc.setFont('helvetica', 'bold');
+  doc.text(lblTec, tecBlockX, textY);
+  doc.setFont('helvetica', 'normal');
+  doc.text(tecnicoStr, tecBlockX + lblTecW + 2, textY);
+
+  const empBlockX = fechaEndX + 12;
+  const lblEmp = 'EMPRESA MANTENEDORA:';
+  doc.setFont('helvetica', 'bold');
+  const lblEmpW = doc.getTextWidth(lblEmp);
+  doc.text(lblEmp, empBlockX, textY);
+  doc.setFont('helvetica', 'normal');
+  const empValX = empBlockX + lblEmpW + 2;
+  const maxEmpValW = Math.max(20, tecBlockX - 6 - empValX);
+  let empMostrar = empNombre;
+  while (doc.getTextWidth(empMostrar) > maxEmpValW && empMostrar.length > 3) {
+    empMostrar = empMostrar.slice(0, -1);
+  }
+  doc.text(empMostrar, empValX, textY);
+
+  // Línea 2: CLIENTE (toda la línea)
+  textY += 4.8;
+  doc.setFont('helvetica', 'bold');
+  const lblCli = 'CLIENTE:';
+  doc.text(lblCli, leftX, textY);
+  const lblCliW = doc.getTextWidth(lblCli);
+  doc.setFont('helvetica', 'normal');
+  const maxCliW = rightEdge - (leftX + lblCliW + 2);
+  let cliMostrar = clienteNombre;
+  while (doc.getTextWidth(cliMostrar) > maxCliW && cliMostrar.length > 3) {
+    cliMostrar = cliMostrar.slice(0, -1);
+  }
+  doc.text(cliMostrar, leftX + lblCliW + 2, textY);
+
+  // Línea 3: CENTRO + Nº MANTENIMIENTO (en la misma línea)
+  textY += 4.8;
+  const lblMant = 'Nº MANTENIMIENTO:';
+  doc.setFont('helvetica', 'bold');
+  const lblMantW = doc.getTextWidth(lblMant);
+  doc.setFont('helvetica', 'normal');
+  const valMantW = doc.getTextWidth(numMantStr);
+  const mantBlockX = rightEdge - (lblMantW + 2 + valMantW);
+  doc.setFont('helvetica', 'bold');
+  doc.text(lblMant, mantBlockX, textY);
+  doc.setFont('helvetica', 'normal');
+  doc.text(numMantStr, mantBlockX + lblMantW + 2, textY);
+
+  doc.setFont('helvetica', 'bold');
+  const lblCen = 'CENTRO:';
+  doc.text(lblCen, leftX, textY);
+  const lblCenW = doc.getTextWidth(lblCen);
+  doc.setFont('helvetica', 'normal');
+  const cenValX = leftX + lblCenW + 2;
+  const maxCenW = Math.max(20, mantBlockX - 8 - cenValX);
+  let cenMostrar = centroNombre;
+  while (doc.getTextWidth(cenMostrar) > maxCenW && cenMostrar.length > 3) {
+    cenMostrar = cenMostrar.slice(0, -1);
+  }
+  doc.text(cenMostrar, cenValX, textY);
+
+  // Línea 4: DIRECCIÓN (toda la línea)
+  textY += 4.8;
+  doc.setFont('helvetica', 'bold');
+  const lblDir = 'DIRECCIÓN:';
+  doc.text(lblDir, leftX, textY);
+  const lblDirW = doc.getTextWidth(lblDir);
+  doc.setFont('helvetica', 'normal');
+  const dirValX = leftX + lblDirW + 2;
+  const maxDirW = rightEdge - dirValX;
+  let dirMostrar = direccion;
+  while (doc.getTextWidth(dirMostrar) > maxDirW && dirMostrar.length > 3) {
+    dirMostrar = dirMostrar.slice(0, -1);
+  }
+  doc.text(dirMostrar, dirValX, textY);
 
   y += boxHeight + 6;
 
