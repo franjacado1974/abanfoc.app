@@ -966,8 +966,30 @@ export default function Partes() {
         setDownloadProgress(70);
         setDownloadStepText('Generando Certificado Oficial...');
         await new Promise(r => setTimeout(r, 60));
+        let parteCert = parte as any;
+        if (!parteCert?.fechaFirmaCliente && !parteCert?.fechaFinalizacion) {
+          let fechaFirmaRespaldo: string | undefined;
+          try {
+            const localAlbs = JSON.parse(localStorage.getItem('firecheck_db_albaranes') || '[]');
+            const albLocal = localAlbs.find((a: any) =>
+              a.parteId === parte.id ||
+              (parteCert._docId && a.parteId === parteCert._docId) ||
+              (parteCert.albaranId && a.id === parteCert.albaranId)
+            );
+            fechaFirmaRespaldo = albLocal?.fechaCreacion;
+            if (!fechaFirmaRespaldo) {
+              const snapAlb = await getDocs(query(collection(db, 'albaranes'), where('parteId', '==', parte.id)));
+              if (!snapAlb.empty) {
+                fechaFirmaRespaldo = (snapAlb.docs[0].data() as any)?.fechaCreacion;
+              }
+            }
+          } catch { /* fallback silencioso */ }
+          if (fechaFirmaRespaldo) {
+            parteCert = { ...parteCert, fechaFirmaCliente: fechaFirmaRespaldo };
+          }
+        }
         await generarCertificadoPDF(
-          cliente, centro, parte, tecnicoNombre, (parte as any).estadoCertificado || undefined, sistemasDelCentro, equiposTodos,
+          cliente, centro, parteCert, tecnicoNombre, (parte as any).estadoCertificado || undefined, sistemasDelCentro, equiposTodos,
           firmaCliente, firmaTecnico, nombreFirmante, false, empresaSeleccionada
         );
       }

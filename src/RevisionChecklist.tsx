@@ -2308,7 +2308,9 @@ export default function RevisionChecklist() {
                 firmaCliente,
                 firmaTecnico,
                 nombreFirmante: nombreFirmanteFinal,
-                equiposRetirados: seRetiranEquipos
+                equiposRetirados: seRetiranEquipos,
+                fechaFirmaCliente: fechaRevisionFinalISO,
+                fechaFinalizacion: fechaRevisionFinalISO
             } as any);
 
             // Actualizar localmente
@@ -2319,7 +2321,9 @@ export default function RevisionChecklist() {
                 firmaCliente,
                 firmaTecnico,
                 nombreFirmante: nombreFirmanteFinal,
-                equiposRetirados: seRetiranEquipos
+                equiposRetirados: seRetiranEquipos,
+                fechaFirmaCliente: fechaRevisionFinalISO,
+                fechaFinalizacion: fechaRevisionFinalISO
             } as any);
 
             setSendProgress(100);

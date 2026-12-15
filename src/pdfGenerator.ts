@@ -6257,7 +6257,37 @@ export const generarCertificadoPDF = async (
   y += cardEmpH + 4;
 
   // ── DATOS DE LA INSTALACIÓN (tarjeta) ──
-  const { fechaStr: fechaRevisionDocCert } = obtenerUltimaFechaRevision(equiposTodos, undefined, parte?.fechaCreacion || parte?.fecha || parte?.fechaRevision);
+  const formatearFechaCertificado = (val: any): string | null => {
+    if (!val) return null;
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      return `${String(val.getDate()).padStart(2, '0')}/${String(val.getMonth() + 1).padStart(2, '0')}/${val.getFullYear()}`;
+    }
+    if (typeof val !== 'string') return null;
+    const s = val.trim();
+    if (!s || s === '-' || s.toLowerCase() === 'n/a') return null;
+    if (s.includes('T')) {
+      const parsedIso = new Date(s);
+      if (!isNaN(parsedIso.getTime()) && parsedIso.getFullYear() >= 2000) {
+        return `${String(parsedIso.getDate()).padStart(2, '0')}/${String(parsedIso.getMonth() + 1).padStart(2, '0')}/${parsedIso.getFullYear()}`;
+      }
+    }
+    const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+    if (dmy) return `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${dmy[3]}`;
+    const ymd = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
+    if (ymd) return `${ymd[3].padStart(2, '0')}/${ymd[2].padStart(2, '0')}/${ymd[1]}`;
+    const parsed = new Date(s);
+    if (!isNaN(parsed.getTime()) && parsed.getFullYear() >= 2000) {
+      return `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`;
+    }
+    return null;
+  };
+  const fechaFirmaDirecta = formatearFechaCertificado(
+    parte?.fechaFirmaCliente ||
+    parte?.fechaFinalizacion ||
+    (parte?.parteId ? parte?.fechaCreacion : undefined)
+  );
+  const { fechaStr: fechaRevisionFallback } = obtenerUltimaFechaRevision(equiposTodos, undefined, parte?.fechaCreacion || parte?.fecha || parte?.fechaRevision);
+  const fechaRevisionDocCert = fechaFirmaDirecta || fechaRevisionFallback;
   const cardInstalacionH = 32;
   doc.setDrawColor(220, 220, 220);
   doc.setFillColor(250, 251, 252);

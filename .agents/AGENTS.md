@@ -2111,3 +2111,13 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
 - **Indicador en Tiempo Real por Usuario (`subscribeRegistroHorario`)**:
   - En `src/App.tsx` (vista `viewMode === 'horario'`), al seleccionar un usuario (`selectedUserId`), se consultan sus registros de hoy (`entradaHoy`, `salidaHoy`) mediante `subscribeRegistroHorario`.
   - Debajo de **Registrar entrada** y **Registrar salida**, se muestra en **verde** con `<CheckCircle2 />` la hora exacta si ya se registró hoy, o en **rojo** con `<XCircle />` si hoy aún no se ha registrado la entrada o la salida.
+
+---
+
+## REGLA 160 — Blindaje de Fecha Real de Firma en Certificados PDF (`RevisionChecklist.tsx`, `pdfGenerator.ts`, `Partes.tsx`, `PartesTecnico.tsx`)
+- **Registro de Fecha de Firma en el Parte (`src/RevisionChecklist.tsx`)**:
+  - Al finalizar una revisión con firmas (`handleFinalizarConFirmas`), debe guardarse `fechaFirmaCliente: fechaRevisionFinalISO` y `fechaFinalizacion: fechaRevisionFinalISO` en el parte tanto en Firestore (`updateParteFirestore`) como en el estado local (`updateParte`).
+- **Prioridad de Fecha de Emisión en Certificado PDF (`src/pdfGenerator.ts`)**:
+  - En `generarCertificadoPDF`, **`Fecha de emisión:`** debe priorizar `parte?.fechaFirmaCliente || parte?.fechaFinalizacion || (parte?.parteId ? parte?.fechaCreacion : undefined)` mediante `formatearFechaCertificado`, evitando que aparezca la fecha de planificación/creación del parte o una fecha antigua de equipos.
+- **Respaldo para Partes Ya Finalizados (`src/Partes.tsx`, `src/PartesTecnico.tsx`)**:
+  - Al generar el Certificado PDF desde `Partes.tsx` o `PartesTecnico.tsx`, si el parte carece de `fechaFirmaCliente` y `fechaFinalizacion`, debe recuperarse la fecha de firma (`fechaCreacion`) de su albarán asociado como respaldo (`fechaFirmaRespaldo`).

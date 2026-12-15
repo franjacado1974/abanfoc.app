@@ -3163,6 +3163,33 @@ if (fs.existsSync(pdfGenPath)) {
     errors.push('CRÍTICO: App.tsx debe mostrar el aviso visual verde (CheckCircle2) / rojo (XCircle) de entrada y salida registrada hoy en Fichaje Rápido (REGLA 159).');
   }
 
+  // REGLA 160: Fecha real de firma en Certificados PDF
+  const revPath160 = path.join(__dirname, '..', 'src', 'RevisionChecklist.tsx');
+  if (fs.existsSync(revPath160)) {
+    const rev160 = fs.readFileSync(revPath160, 'utf8');
+    if (!rev160.includes('fechaFirmaCliente: fechaRevisionFinalISO') || !rev160.includes('fechaFinalizacion: fechaRevisionFinalISO')) {
+      errors.push('CRÍTICO: RevisionChecklist.tsx debe guardar fechaFirmaCliente y fechaFinalizacion al finalizar con firmas (REGLA 160).');
+    }
+  }
+  if (fs.existsSync(pdfGenPath)) {
+    const pdf160 = fs.readFileSync(pdfGenPath, 'utf8');
+    if (!pdf160.includes('formatearFechaCertificado') || !pdf160.includes('parte?.fechaFirmaCliente')) {
+      errors.push('CRÍTICO: pdfGenerator.ts debe priorizar fechaFirmaCliente / fechaFinalizacion al calcular la fecha de emisión del certificado (REGLA 160).');
+    }
+  }
+  if (fs.existsSync(partesPath)) {
+    const pt160 = fs.readFileSync(partesPath, 'utf8');
+    if (!pt160.includes('fechaFirmaRespaldo')) {
+      errors.push('CRÍTICO: Partes.tsx debe incluir el respaldo de fecha de firma desde el albarán asociado al generar el certificado (REGLA 160).');
+    }
+  }
+  if (fs.existsSync(ptTecPath152)) {
+    const ptTec160 = fs.readFileSync(ptTecPath152, 'utf8');
+    if (!ptTec160.includes('albLocal?.fechaCreacion') || !ptTec160.includes('fechaFirmaCliente: albLocal.fechaCreacion')) {
+      errors.push('CRÍTICO: PartesTecnico.tsx debe incluir el respaldo de fecha de firma desde el albarán asociado al generar el certificado (REGLA 160).');
+    }
+  }
+
 // Resultado de la verificación
 if (errors.length > 0) {
   console.error('\n❌ ERROR CRÍTICO DE BLINDAJE INTEGRAL (AGENTS.md):');

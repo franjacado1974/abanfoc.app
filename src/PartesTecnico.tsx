@@ -380,8 +380,22 @@ export default function PartesTecnico({ loggedUser, onBack }: PartesTecnicoProps
 
       // 2. Generar Certificado si está seleccionado
       if (pdfOptions.certificado) {
+        let parteCert = parte as any;
+        if (!parteCert?.fechaFirmaCliente && !parteCert?.fechaFinalizacion) {
+          try {
+            const localAlbs = JSON.parse(localStorage.getItem('firecheck_db_albaranes') || '[]');
+            const albLocal = localAlbs.find((a: any) =>
+              a.parteId === parte.id ||
+              (parteCert._docId && a.parteId === parteCert._docId) ||
+              (parteCert.albaranId && a.id === parteCert.albaranId)
+            );
+            if (albLocal?.fechaCreacion) {
+              parteCert = { ...parteCert, fechaFirmaCliente: albLocal.fechaCreacion };
+            }
+          } catch { /* fallback silencioso */ }
+        }
         await generarCertificadoPDF(
-          cliente, centro, parte, tecnicoNombre, (parte as any).estadoCertificado || undefined, sistemasDelCentro, equiposTodos,
+          cliente, centro, parteCert, tecnicoNombre, (parte as any).estadoCertificado || undefined, sistemasDelCentro, equiposTodos,
           firmaCliente, firmaTecnico, nombreFirmante, false, empresaSeleccionada
         );
       }
