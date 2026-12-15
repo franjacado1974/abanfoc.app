@@ -9,6 +9,8 @@ const PROTECTED_STORAGE_KEYS = new Set([
   'firecheck_pending_horario_alert',
   'firecheck_loader_image',
   'firecheck_loader_escala',
+  'firecheck_login_bg',
+  'firecheck_loader_bg',
 ]);
 
 // Orden de prioridad para liberar cachés secundarias recargables desde Firestore cuando el navegador supera su cuota de 5 MB

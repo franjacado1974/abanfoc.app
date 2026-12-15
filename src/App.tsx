@@ -51,6 +51,7 @@ import AvisoStockModal from './components/AvisoStockModal';
 import Sidebar from './components/Sidebar';
 import { 
   verifyUser,
+  subscribeLoaderConfig,
   subscribeClientes,
   subscribeCentros,
   subscribeArticulos,
@@ -144,6 +145,26 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
       setCurrentTime(new Date());
     }, 1000);
     return () => clearInterval(timer);
+  }, []);
+
+  const [bgLoginImage, setBgLoginImage] = useState<string>(() => {
+    try {
+      return localStorage.getItem('firecheck_login_bg') || '/bg-login.jpg';
+    } catch {
+      return '/bg-login.jpg';
+    }
+  });
+
+  useEffect(() => {
+    const unsub = subscribeLoaderConfig((config) => {
+      if (config?.fondoLoginUrl) {
+        setBgLoginImage(config.fondoLoginUrl);
+        try {
+          localStorage.setItem('firecheck_login_bg', config.fondoLoginUrl);
+        } catch { /* ignore */ }
+      }
+    });
+    return () => unsub();
   }, []);
 
   // Comprobar si hubo un fallo de registro previo offline
@@ -269,7 +290,7 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
   return (
     <div 
       className="min-h-screen bg-cover bg-center bg-no-repeat flex items-center justify-center p-4 bg-zinc-200"
-      style={{ backgroundImage: "url('/bg-login.jpg')" }}
+      style={{ backgroundImage: `url('${bgLoginImage}')` }}
     >
       {/* ─── VISTA 1: DOS TARJETAS PRINCIPALES (SELECCIÓN) ─── */}
       {viewMode === 'cards' && (

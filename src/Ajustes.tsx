@@ -159,6 +159,30 @@ export default function Ajustes() {
   const [loaderPreview, setLoaderPreview] = useState<string | null>(null);
   const [loaderStatus, setLoaderStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
 
+  // Fondo pantalla de acceso (Control Horario / Entrar al Sistema / Login)
+  const [loginBgImage, setLoginBgImage] = useState<string>(() => {
+    try {
+      return localStorage.getItem('firecheck_login_bg') || '/bg-login.jpg';
+    } catch {
+      return '/bg-login.jpg';
+    }
+  });
+  const [loginBgFile, setLoginBgFile] = useState<File | null>(null);
+  const [loginBgPreview, setLoginBgPreview] = useState<string | null>(null);
+  const [loginBgStatus, setLoginBgStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
+
+  // Fondo animado de entrada al sistema (Loader)
+  const [loaderBgImage, setLoaderBgImage] = useState<string>(() => {
+    try {
+      return localStorage.getItem('firecheck_loader_bg') || '/real_smoke_bg.png';
+    } catch {
+      return '/real_smoke_bg.png';
+    }
+  });
+  const [loaderBgFile, setLoaderBgFile] = useState<File | null>(null);
+  const [loaderBgPreview, setLoaderBgPreview] = useState<string | null>(null);
+  const [loaderBgStatus, setLoaderBgStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
+
   useEffect(() => {
     const unsub = subscribeLoaderConfig((config) => {
       if (config?.imagenUrl) {
@@ -168,6 +192,14 @@ export default function Ajustes() {
       if (typeof config?.escala === 'number') {
         setLoaderEscala(config.escala);
         localStorage.setItem('firecheck_loader_escala', String(config.escala));
+      }
+      if (config?.fondoLoginUrl) {
+        setLoginBgImage(config.fondoLoginUrl);
+        localStorage.setItem('firecheck_login_bg', config.fondoLoginUrl);
+      }
+      if (config?.fondoLoaderUrl) {
+        setLoaderBgImage(config.fondoLoaderUrl);
+        localStorage.setItem('firecheck_loader_bg', config.fondoLoaderUrl);
       }
     });
     return () => unsub();
@@ -224,6 +256,84 @@ export default function Ajustes() {
       console.error('Error al restablecer imagen:', err);
       setLoaderStatus('error');
       setTimeout(() => setLoaderStatus('idle'), 3000);
+    }
+  };
+
+  const handleBgFileChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    setFile: (f: File | null) => void,
+    setPreview: (p: string | null) => void
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setPreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveFondoInicio = async (tipo: 'login' | 'loader') => {
+    const isLogin = tipo === 'login';
+    const setStatus = isLogin ? setLoginBgStatus : setLoaderBgStatus;
+    const file = isLogin ? loginBgFile : loaderBgFile;
+    const preview = isLogin ? loginBgPreview : loaderBgPreview;
+    const current = isLogin ? loginBgImage : loaderBgImage;
+    const storageKey = isLogin ? 'firecheck_login_bg' : 'firecheck_loader_bg';
+
+    setStatus('saving');
+    try {
+      let finalUrl = preview || current;
+      if (file) {
+        const path = `configuracion_inicio/bg_${tipo}_${Date.now()}`;
+        finalUrl = await uploadFile(file, path);
+      }
+      await saveLoaderConfig(isLogin ? { fondoLoginUrl: finalUrl } : { fondoLoaderUrl: finalUrl });
+      if (isLogin) {
+        setLoginBgImage(finalUrl);
+        setLoginBgFile(null);
+        setLoginBgPreview(null);
+      } else {
+        setLoaderBgImage(finalUrl);
+        setLoaderBgFile(null);
+        setLoaderBgPreview(null);
+      }
+      localStorage.setItem(storageKey, finalUrl);
+      setStatus('success');
+      setTimeout(() => setStatus('idle'), 2500);
+    } catch (err) {
+      console.error(`Error al guardar fondo ${tipo}:`, err);
+      setStatus('error');
+      setTimeout(() => setStatus('idle'), 3000);
+    }
+  };
+
+  const handleResetFondoInicio = async (tipo: 'login' | 'loader') => {
+    const isLogin = tipo === 'login';
+    const setStatus = isLogin ? setLoginBgStatus : setLoaderBgStatus;
+    const defaultUrl = isLogin ? '/bg-login.jpg' : '/real_smoke_bg.png';
+    const storageKey = isLogin ? 'firecheck_login_bg' : 'firecheck_loader_bg';
+
+    setStatus('saving');
+    try {
+      await saveLoaderConfig(isLogin ? { fondoLoginUrl: defaultUrl } : { fondoLoaderUrl: defaultUrl });
+      if (isLogin) {
+        setLoginBgImage(defaultUrl);
+        setLoginBgFile(null);
+        setLoginBgPreview(null);
+      } else {
+        setLoaderBgImage(defaultUrl);
+        setLoaderBgFile(null);
+        setLoaderBgPreview(null);
+      }
+      localStorage.setItem(storageKey, defaultUrl);
+      setStatus('success');
+      setTimeout(() => setStatus('idle'), 2500);
+    } catch (err) {
+      console.error(`Error al restablecer fondo ${tipo}:`, err);
+      setStatus('error');
+      setTimeout(() => setStatus('idle'), 3000);
     }
   };
   useEffect(() => {
@@ -1016,20 +1126,20 @@ export default function Ajustes() {
         )}
 
         {view === 'loader_image' && (
-          <section className="space-y-6">
-            <div className="bg-white rounded-3xl border border-zinc-200 p-6 sm:p-8 shadow-sm">
-              <div className="max-w-md mx-auto flex flex-col items-center text-center">
-                {/* Visualizador interactivo idéntico al inicio */}
-                <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-4">
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+            {/* Tarjeta 1: Logotipo animado de carga */}
+            <div className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+              <div className="w-full flex flex-col items-center text-center">
+                <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
+                  Logotipo animado de carga
+                </p>
+                <p className="text-[11px] text-zinc-500 mb-3">
                   Vista previa en tiempo real
                 </p>
 
-                <div className="relative w-44 h-44 mb-6 bg-zinc-950 rounded-full flex items-center justify-center border border-zinc-900 shadow-[inset_0_2px_4px_rgba(0,0,0,0.5),0_10px_25px_-5px_rgba(239,68,68,0.25)] overflow-hidden">
-                  {/* Outer spinning dashed ring */}
-                  <div className="absolute inset-2 border-2 border-dashed border-red-500/40 rounded-full animate-spin-slow origin-center"></div>
-                  
-                  {/* Rotating Image Container */}
-                  <div className="w-28 h-28 flex items-center justify-center animate-spin-slow origin-center">
+                <div className="relative w-28 h-28 mb-3 bg-zinc-950 rounded-full flex items-center justify-center border border-zinc-900 shadow-[inset_0_2px_4px_rgba(0,0,0,0.5),0_10px_25px_-5px_rgba(239,68,68,0.25)] overflow-hidden">
+                  <div className="absolute inset-1.5 border-2 border-dashed border-red-500/40 rounded-full animate-spin-slow origin-center"></div>
+                  <div className="w-16 h-16 flex items-center justify-center animate-spin-slow origin-center">
                     <img 
                       src={loaderPreview || loaderImage} 
                       alt="Vista previa" 
@@ -1040,21 +1150,19 @@ export default function Ajustes() {
                   </div>
                 </div>
 
-                {/* Subtítulo de estado */}
-                <p className="text-sm font-semibold text-zinc-700 mb-1">
-                  {loaderFile ? 'Nueva imagen seleccionada (pendiente de guardar)' : 'Imagen de carga activa'}
+                <p className="text-xs font-semibold text-zinc-700 mb-0.5">
+                  {loaderFile ? 'Nueva imagen (pendiente)' : 'Imagen de carga activa'}
                 </p>
-                <p className="text-xs text-zinc-400 mb-5">
-                  Se recomienda una imagen o logotipo en formato PNG con fondo transparente (o JPG centrado).
+                <p className="text-[11px] text-zinc-400 mb-3">
+                  PNG transparente o JPG centrado
                 </p>
 
-                {/* Control de Tamaño / Zoom para ajustar al círculo */}
-                <div className="w-full bg-zinc-50 border border-zinc-200/80 rounded-2xl p-4 mb-5 text-left">
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-bold text-zinc-700 uppercase tracking-wider">
-                      Tamaño / Ajuste al círculo
+                <div className="w-full bg-zinc-50 border border-zinc-200/80 rounded-xl p-2.5 mb-3 text-left">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[10px] font-bold text-zinc-700 uppercase tracking-wider">
+                      Tamaño / Ajuste
                     </label>
-                    <span className="text-xs font-black text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
+                    <span className="text-[10px] font-black text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
                       {loaderEscala}%
                     </span>
                   </div>
@@ -1065,71 +1173,234 @@ export default function Ajustes() {
                     step="2"
                     value={loaderEscala}
                     onChange={(e) => setLoaderEscala(parseInt(e.target.value, 10))}
-                    className="w-full accent-rose-600 h-2 bg-zinc-200 rounded-lg appearance-none cursor-pointer"
+                    className="w-full accent-rose-600 h-1.5 bg-zinc-200 rounded-lg appearance-none cursor-pointer"
                   />
-                  <div className="flex justify-between text-[10px] font-semibold text-zinc-400 mt-1">
-                    <span>Pequeña (30%)</span>
-                    <span>100% (Normal)</span>
-                    <span>Grande (180%)</span>
+                  <div className="flex justify-between text-[9px] font-semibold text-zinc-400 mt-0.5">
+                    <span>30%</span>
+                    <span>100%</span>
+                    <span>180%</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="w-full flex flex-col gap-2">
+                <label className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs bg-rose-50 border border-rose-200 text-rose-700 font-bold rounded-xl hover:bg-rose-100 transition-colors cursor-pointer shadow-sm active:scale-95">
+                  <Upload className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                  <span>{loaderFile ? 'Cambiar imagen...' : 'Seleccionar imagen...'}</span>
+                  <input 
+                    type="file" 
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml" 
+                    onChange={handleLoaderFileChange} 
+                    className="hidden" 
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  disabled={loaderStatus === 'saving'}
+                  onClick={handleSaveLoaderImage}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 transition-all shadow-sm active:scale-95 disabled:opacity-50 cursor-pointer"
+                >
+                  {loaderStatus === 'saving' ? (
+                    <>
+                      <Loader className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      <span>Guardando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <span>Guardar y Aplicar</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={loaderStatus === 'saving'}
+                  onClick={handleResetLoaderImage}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] text-zinc-500 hover:text-zinc-800 hover:bg-zinc-100 rounded-xl transition-colors cursor-pointer"
+                >
+                  <RotateCw className="w-3 h-3 shrink-0" />
+                  <span>Restablecer original</span>
+                </button>
+
+                {loaderStatus === 'success' && (
+                  <div className="p-2 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-[11px] font-bold animate-in fade-in text-center">
+                    ✓ Imagen actualizada.
+                  </div>
+                )}
+                {loaderStatus === 'error' && (
+                  <div className="p-2 bg-red-50 border border-red-200 text-red-800 rounded-lg text-[11px] font-bold animate-in fade-in text-center">
+                    Error al guardar la imagen.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Tarjeta 2: Fondo de Pantalla Principal (Control Horario / Entrar al Sistema / Login) */}
+            <div className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+              <div className="flex flex-col items-center text-center">
+                <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
+                  Fondo pantalla de acceso
+                </p>
+                <p className="text-[11px] text-zinc-500 mb-3">
+                  Control Horario, Entrar al Sistema y Login
+                </p>
+
+                <div
+                  className="w-full h-32 mb-3 rounded-xl border border-zinc-200 bg-zinc-200 bg-cover bg-center shadow-inner overflow-hidden flex items-center justify-center relative"
+                  style={{ backgroundImage: `url('${loginBgPreview || loginBgImage}')` }}
+                >
+                  <div className="bg-white/85 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-white/40 shadow-sm">
+                    <span className="text-[10px] font-bold text-zinc-800">Vista previa de acceso</span>
                   </div>
                 </div>
 
-                {/* Botones de acción */}
-                <div className="w-full flex flex-col gap-3">
-                  <label className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-rose-50 border border-rose-200 text-rose-700 font-bold rounded-2xl hover:bg-rose-100 transition-colors cursor-pointer shadow-sm active:scale-95">
-                    <Upload className="w-4 h-4 text-rose-600" />
-                    <span>{loaderFile ? 'Cambiar imagen elegida...' : 'Seleccionar nueva imagen...'}</span>
-                    <input 
-                      type="file" 
-                      accept="image/png,image/jpeg,image/webp,image/svg+xml" 
-                      onChange={handleLoaderFileChange} 
-                      className="hidden" 
-                    />
-                  </label>
+                <p className="text-xs font-semibold text-zinc-700 mb-0.5">
+                  {loginBgFile ? 'Nuevo fondo (pendiente)' : 'Fondo de acceso activo'}
+                </p>
+                <p className="text-[11px] text-zinc-400 mb-3">
+                  Formato horizontal JPG, PNG o WEBP
+                </p>
+              </div>
 
-                  {/* Botón de Guardar (disponible si hay nueva imagen o si se ha cambiado el tamaño) */}
-                  <button
-                    type="button"
-                    disabled={loaderStatus === 'saving'}
-                    onClick={handleSaveLoaderImage}
-                    className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-red-600 text-white font-bold rounded-2xl hover:bg-red-700 transition-all shadow-md shadow-red-500/20 active:scale-95 disabled:opacity-50 cursor-pointer"
-                  >
-                    {loaderStatus === 'saving' ? (
-                      <>
-                        <Loader className="w-4 h-4 animate-spin" />
-                        <span>Guardando cambios en la nube...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-4 h-4" />
-                        <span>Guardar y Aplicar (Imagen y Tamaño)</span>
-                      </>
-                    )}
-                  </button>
+              <div className="w-full flex flex-col gap-2">
+                <label className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs bg-rose-50 border border-rose-200 text-rose-700 font-bold rounded-xl hover:bg-rose-100 transition-colors cursor-pointer shadow-sm active:scale-95">
+                  <Upload className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                  <span>{loginBgFile ? 'Cambiar fondo...' : 'Seleccionar fondo...'}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => handleBgFileChange(e, setLoginBgFile, setLoginBgPreview)}
+                    className="hidden"
+                  />
+                </label>
 
-                  {/* Botón para restablecer por defecto */}
-                  <button
-                    type="button"
-                    disabled={loaderStatus === 'saving'}
-                    onClick={handleResetLoaderImage}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-xs text-zinc-500 hover:text-zinc-800 hover:bg-zinc-100 rounded-xl transition-colors cursor-pointer"
-                  >
-                    <RotateCw className="w-3.5 h-3.5" />
-                    <span>Restablecer imagen original (Racor por defecto)</span>
-                  </button>
-
-                  {/* Feedback badges */}
-                  {loaderStatus === 'success' && (
-                    <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold animate-in fade-in">
-                      ✓ Imagen de inicio actualizada correctamente en todos los dispositivos.
-                    </div>
+                <button
+                  type="button"
+                  disabled={loginBgStatus === 'saving'}
+                  onClick={() => handleSaveFondoInicio('login')}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 transition-all shadow-sm active:scale-95 disabled:opacity-50 cursor-pointer"
+                >
+                  {loginBgStatus === 'saving' ? (
+                    <>
+                      <Loader className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      <span>Guardando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <span>Guardar y Aplicar</span>
+                    </>
                   )}
-                  {loaderStatus === 'error' && (
-                    <div className="p-3 bg-red-50 border border-red-200 text-red-800 rounded-xl text-xs font-bold animate-in fade-in">
-                      Ocurrió un error al guardar la imagen. Revisa la conexión.
-                    </div>
-                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={loginBgStatus === 'saving'}
+                  onClick={() => handleResetFondoInicio('login')}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] text-zinc-500 hover:text-zinc-800 hover:bg-zinc-100 rounded-xl transition-colors cursor-pointer"
+                >
+                  <RotateCw className="w-3 h-3 shrink-0" />
+                  <span>Restablecer original</span>
+                </button>
+
+                {loginBgStatus === 'success' && (
+                  <div className="p-2 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-[11px] font-bold animate-in fade-in text-center">
+                    ✓ Fondo de acceso actualizado.
+                  </div>
+                )}
+                {loginBgStatus === 'error' && (
+                  <div className="p-2 bg-red-50 border border-red-200 text-red-800 rounded-lg text-[11px] font-bold animate-in fade-in text-center">
+                    Error al guardar el fondo.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Tarjeta 3: Fondo Animado al Entrar en el Sistema (Loader) */}
+            <div className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+              <div className="flex flex-col items-center text-center">
+                <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
+                  Fondo animado al entrar
+                </p>
+                <p className="text-[11px] text-zinc-500 mb-3">
+                  Pantalla de carga animada al iniciar sesión
+                </p>
+
+                <div className="relative w-full h-32 mb-3 rounded-xl border border-zinc-900 bg-black overflow-hidden shadow-inner flex items-center justify-center">
+                  <div
+                    className="absolute inset-0 bg-cover bg-center mix-blend-screen animate-smoke-1"
+                    style={{ backgroundImage: `url('${loaderBgPreview || loaderBgImage}')` }}
+                  />
+                  <div
+                    className="absolute inset-0 bg-cover bg-center mix-blend-screen animate-smoke-2"
+                    style={{ backgroundImage: `url('${loaderBgPreview || loaderBgImage}')` }}
+                  />
+                  <div className="relative z-10 bg-zinc-950/75 backdrop-blur-md px-3 py-1.5 rounded-lg border border-zinc-800">
+                    <span className="text-[10px] font-bold text-zinc-200">Vista previa animada</span>
+                  </div>
                 </div>
+
+                <p className="text-xs font-semibold text-zinc-700 mb-0.5">
+                  {loaderBgFile ? 'Nuevo fondo (pendiente)' : 'Fondo animado activo'}
+                </p>
+                <p className="text-[11px] text-zinc-400 mb-3">
+                  Formato horizontal JPG, PNG o WEBP
+                </p>
+              </div>
+
+              <div className="w-full flex flex-col gap-2">
+                <label className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs bg-rose-50 border border-rose-200 text-rose-700 font-bold rounded-xl hover:bg-rose-100 transition-colors cursor-pointer shadow-sm active:scale-95">
+                  <Upload className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                  <span>{loaderBgFile ? 'Cambiar fondo...' : 'Seleccionar fondo...'}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => handleBgFileChange(e, setLoaderBgFile, setLoaderBgPreview)}
+                    className="hidden"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  disabled={loaderBgStatus === 'saving'}
+                  onClick={() => handleSaveFondoInicio('loader')}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 transition-all shadow-sm active:scale-95 disabled:opacity-50 cursor-pointer"
+                >
+                  {loaderBgStatus === 'saving' ? (
+                    <>
+                      <Loader className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      <span>Guardando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <span>Guardar y Aplicar</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={loaderBgStatus === 'saving'}
+                  onClick={() => handleResetFondoInicio('loader')}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] text-zinc-500 hover:text-zinc-800 hover:bg-zinc-100 rounded-xl transition-colors cursor-pointer"
+                >
+                  <RotateCw className="w-3 h-3 shrink-0" />
+                  <span>Restablecer original</span>
+                </button>
+
+                {loaderBgStatus === 'success' && (
+                  <div className="p-2 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-[11px] font-bold animate-in fade-in text-center">
+                    ✓ Fondo animado actualizado.
+                  </div>
+                )}
+                {loaderBgStatus === 'error' && (
+                  <div className="p-2 bg-red-50 border border-red-200 text-red-800 rounded-lg text-[11px] font-bold animate-in fade-in text-center">
+                    Error al guardar el fondo.
+                  </div>
+                )}
               </div>
             </div>
           </section>

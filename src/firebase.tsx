@@ -2974,7 +2974,7 @@ export async function saveImpuestoConfig(config: { iva: number; exento: boolean 
 // CONFIGURACION INICIO (LOADER) - Firestore
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function subscribeLoaderConfig(callback: (config: { imagenUrl?: string; escala?: number } | null) => void) {
+export function subscribeLoaderConfig(callback: (config: { imagenUrl?: string; escala?: number; fondoLoginUrl?: string; fondoLoaderUrl?: string } | null) => void) {
   try {
     const col = collection(db, 'configuracion_inicio');
     const unsub = onSnapshot(col, (snap) => {
@@ -2985,7 +2985,9 @@ export function subscribeLoaderConfig(callback: (config: { imagenUrl?: string; e
       const d = snap.docs[0].data() as any;
       callback({ 
         imagenUrl: d?.imagenUrl || '', 
-        escala: typeof d?.escala === 'number' ? d.escala : 100 
+        escala: typeof d?.escala === 'number' ? d.escala : 100,
+        fondoLoginUrl: d?.fondoLoginUrl || '',
+        fondoLoaderUrl: d?.fondoLoaderUrl || ''
       });
     }, (err) => {
       console.error('subscribeLoaderConfig error:', err);
@@ -2998,15 +3000,17 @@ export function subscribeLoaderConfig(callback: (config: { imagenUrl?: string; e
   }
 }
 
-export async function saveLoaderConfig(config: { imagenUrl: string; escala?: number }) {
+export async function saveLoaderConfig(config: { imagenUrl?: string; escala?: number; fondoLoginUrl?: string; fondoLoaderUrl?: string }) {
   try {
     const col = collection(db, 'configuracion_inicio');
     const snap = await getDocs(col);
-    const data = {
-      imagenUrl: config.imagenUrl,
-      escala: typeof config.escala === 'number' ? config.escala : 100,
+    const data: Record<string, any> = {
       updatedAt: new Date().toISOString()
     };
+    if (config.imagenUrl !== undefined) data.imagenUrl = config.imagenUrl;
+    if (typeof config.escala === 'number') data.escala = config.escala;
+    if (config.fondoLoginUrl !== undefined) data.fondoLoginUrl = config.fondoLoginUrl;
+    if (config.fondoLoaderUrl !== undefined) data.fondoLoaderUrl = config.fondoLoaderUrl;
     if (snap.empty) {
       const ref = await addDoc(col, data);
       return { _docId: ref.id, ...data };

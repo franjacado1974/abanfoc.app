@@ -18,6 +18,13 @@ export default function Loader() {
       return 100;
     }
   });
+  const [loaderBg, setLoaderBg] = useState<string>(() => {
+    try {
+      return localStorage.getItem('firecheck_loader_bg') || '/real_smoke_bg.png';
+    } catch {
+      return '/real_smoke_bg.png';
+    }
+  });
 
   useEffect(() => {
     const unsub = subscribeLoaderConfig((config) => {
@@ -28,6 +35,10 @@ export default function Loader() {
       if (typeof config?.escala === 'number') {
         setLoaderEscala(config.escala);
         localStorage.setItem('firecheck_loader_escala', String(config.escala));
+      }
+      if (config?.fondoLoaderUrl) {
+        setLoaderBg(config.fondoLoaderUrl);
+        localStorage.setItem('firecheck_loader_bg', config.fondoLoaderUrl);
       }
     });
     return () => unsub();
@@ -53,13 +64,13 @@ export default function Loader() {
       {/* Real Smoke Layer 1 - Crisp, high resolution, moving slowly */}
       <div 
         className="absolute inset-0 bg-cover bg-center select-none pointer-events-none mix-blend-screen animate-smoke-1"
-        style={{ backgroundImage: "url('/real_smoke_bg.png')" }}
+        style={{ backgroundImage: `url('${loaderBg}')` }}
       />
       
       {/* Real Smoke Layer 2 - Offset, scaling up differently to create depth */}
       <div 
         className="absolute inset-0 bg-cover bg-center select-none pointer-events-none mix-blend-screen animate-smoke-2"
-        style={{ backgroundImage: "url('/real_smoke_bg.png')" }}
+        style={{ backgroundImage: `url('${loaderBg}')` }}
       />
 
       {/* Main dark glassmorphic card */}
