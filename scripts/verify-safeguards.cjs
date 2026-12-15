@@ -3190,6 +3190,35 @@ if (fs.existsSync(pdfGenPath)) {
     }
   }
 
+  // REGLA 161: Selector triple en Cambio de imagen inicio (Ajustes.tsx, firebase.tsx, App.tsx, Loader.tsx, main.tsx)
+  if (!fb155.includes('fondoLoginUrl') || !fb155.includes('fondoLoaderUrl')) {
+    errors.push('CRÍTICO: firebase.tsx debe soportar fondoLoginUrl y fondoLoaderUrl en configuracion_inicio (REGLA 161).');
+  }
+  const ajustesPath161 = path.join(__dirname, '..', 'src', 'Ajustes.tsx');
+  if (fs.existsSync(ajustesPath161)) {
+    const aj161 = fs.readFileSync(ajustesPath161, 'utf8');
+    if (!aj161.includes('grid-cols-1 md:grid-cols-3') || !aj161.includes('Fondo pantalla de acceso') || !aj161.includes('Fondo animado al entrar')) {
+      errors.push('CRÍTICO: Ajustes.tsx debe mostrar las 3 tarjetas (Logotipo, Fondo acceso y Fondo animado) en una fila compacta md:grid-cols-3 (REGLA 161).');
+    }
+  }
+  if (!app154.includes('firecheck_login_bg') || !app154.includes('bgLoginImage')) {
+    errors.push('CRÍTICO: App.tsx debe aplicar bgLoginImage desde configuracion_inicio / firecheck_login_bg (REGLA 161).');
+  }
+  const loaderPath161 = path.join(__dirname, '..', 'src', 'components', 'Loader.tsx');
+  if (fs.existsSync(loaderPath161)) {
+    const ld161 = fs.readFileSync(loaderPath161, 'utf8');
+    if (!ld161.includes('firecheck_loader_bg') || !ld161.includes('loaderBg')) {
+      errors.push('CRÍTICO: Loader.tsx debe aplicar loaderBg desde configuracion_inicio / firecheck_loader_bg (REGLA 161).');
+    }
+  }
+  const mainPath161 = path.join(__dirname, '..', 'src', 'main.tsx');
+  if (fs.existsSync(mainPath161)) {
+    const mn161 = fs.readFileSync(mainPath161, 'utf8');
+    if (!mn161.includes('firecheck_login_bg') || !mn161.includes('firecheck_loader_bg')) {
+      errors.push('CRÍTICO: main.tsx debe proteger firecheck_login_bg y firecheck_loader_bg en PROTECTED_STORAGE_KEYS (REGLA 161).');
+    }
+  }
+
 // Resultado de la verificación
 if (errors.length > 0) {
   console.error('\n❌ ERROR CRÍTICO DE BLINDAJE INTEGRAL (AGENTS.md):');

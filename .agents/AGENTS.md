@@ -2121,3 +2121,13 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
   - En `generarCertificadoPDF`, **`Fecha de emisión:`** debe priorizar `parte?.fechaFirmaCliente || parte?.fechaFinalizacion || (parte?.parteId ? parte?.fechaCreacion : undefined)` mediante `formatearFechaCertificado`, evitando que aparezca la fecha de planificación/creación del parte o una fecha antigua de equipos.
 - **Respaldo para Partes Ya Finalizados (`src/Partes.tsx`, `src/PartesTecnico.tsx`)**:
   - Al generar el Certificado PDF desde `Partes.tsx` o `PartesTecnico.tsx`, si el parte carece de `fechaFirmaCliente` y `fechaFinalizacion`, debe recuperarse la fecha de firma (`fechaCreacion`) de su albarán asociado como respaldo (`fechaFirmaRespaldo`).
+
+---
+
+## REGLA 161 — Blindaje de Selector Triple en "Cambio de imagen inicio" (`Ajustes.tsx`, `firebase.tsx`, `App.tsx`, `Loader.tsx`, `main.tsx`)
+- **Configuración Independiente en Firestore (`src/firebase.tsx`)**:
+  - `subscribeLoaderConfig` y `saveLoaderConfig` en `configuracion_inicio` deben leer y guardar de forma independiente `imagenUrl`, `escala`, `fondoLoginUrl` y `fondoLoaderUrl` sin sobrescribir campos no modificados.
+- **Tres Tarjetas en Una Sola Fila (`src/Ajustes.tsx`)**:
+  - En `view === 'loader_image'`, deben mostrarse en una única fila compacta (`grid-cols-1 md:grid-cols-3`) las 3 tarjetas: **Logotipo animado de carga**, **Fondo pantalla de acceso** (`Control Horario`, `Entrar al Sistema` y `Login`) y **Fondo animado al entrar** (`Loader`), cada una con vista previa, subida, guardado y restablecimiento.
+- **Aplicación en Tiempo Real y Caché Protegida (`src/App.tsx`, `src/components/Loader.tsx`, `src/main.tsx`)**:
+  - `App.tsx` aplica `fondoLoginUrl` (`firecheck_login_bg`, fallback `/bg-login.jpg`), `Loader.tsx` aplica `fondoLoaderUrl` (`firecheck_loader_bg`, fallback `/real_smoke_bg.png`), y `main.tsx` protege ambas claves en `PROTECTED_STORAGE_KEYS`.
