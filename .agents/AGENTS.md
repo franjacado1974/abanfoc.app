@@ -2131,3 +2131,18 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
   - En `view === 'loader_image'`, deben mostrarse en una única fila compacta (`grid-cols-1 md:grid-cols-3`) las 3 tarjetas: **Logotipo animado de carga**, **Fondo pantalla de acceso** (`Control Horario`, `Entrar al Sistema` y `Login`) y **Fondo animado al entrar** (`Loader`), cada una con vista previa, subida, guardado y restablecimiento.
 - **Aplicación en Tiempo Real y Caché Protegida (`src/App.tsx`, `src/components/Loader.tsx`, `src/main.tsx`)**:
   - `App.tsx` aplica `fondoLoginUrl` (`firecheck_login_bg`, fallback `/bg-login.jpg`), `Loader.tsx` aplica `fondoLoaderUrl` (`firecheck_loader_bg`, fallback `/real_smoke_bg.png`), y `main.tsx` protege ambas claves en `PROTECTED_STORAGE_KEYS`.
+
+---
+
+## REGLA 162 — Blindaje de Etiqueta Presupuestos, PDV con Descuentos, Menú Compras, Pedidos Completados y Panel Técnico Centrado (`Presupuestos.tsx`, `Pedidos.tsx`, `pdfGenerator.ts`, `Albaranes.tsx`, `Sidebar.tsx`, `DashboardTecnico.tsx`)
+- **Estado "Descargado y enviado por mail" (`src/Presupuestos.tsx`)**:
+  - En `ESTADOS`, la etiqueta visible para `'Descargado y enviado fuera de Salamandra'` debe ser `'Descargado y enviado por mail'` manteniendo el `valor` interno para compatibilidad.
+- **Pedido de Venta PDF y Modal (`src/Pedidos.tsx`, `src/pdfGenerator.ts`)**:
+  - El título del PDF de Pedido de Venta debe ser siempre `'PEDIDO DE VENTA'` (valorado y sin valorar).
+  - En `Pedidos.tsx`, el PDF valorado debe enviar `descuentoPorcentaje`, `descuentoImporte` y `tipo`/`capitulo`/`capituloId` de líneas; la modal de acciones debe mantener `max-w-2xl` y calcular el importe con descuento (`matchPresModal`).
+- **Categoría "Compras" en Barra Lateral (`src/components/Sidebar.tsx`)**:
+  - Nueva categoría `compras_menu` (`title: 'Compras'`) situada entre `Operaciones` y `Documentos`, agrupando `Proveedores` y `Compras y Gastos`.
+- **Pedidos Completados al Albaranar (`src/Albaranes.tsx`, `src/Pedidos.tsx`)**:
+  - Al crear un albarán vinculado por `pedidoId` o `numeroPedido`, `Albaranes.tsx` actualiza el pedido a `estado: 'Completado'` con `albaranId`; `Pedidos.tsx` sincroniza también pedidos previos con albarán asociado (`syncedCompletadosRef`).
+- **Tarjetas del Panel Técnico (`src/DashboardTecnico.tsx`)**:
+  - Sin etiqueta superior de color (`badgeLabel`), iconos circulares uniformes y ampliados (`w-20 h-20 sm:w-24 sm:h-24`, `scale-[1.15]` en Catálogo), títulos, descripciones y estadísticas centrados, pie compacto (`text-sm sm:text-base` y `text-[9.5px] sm:text-[10px]`), y descripciones `'Reparaciones e instalaciones'`, `'Albaranes de trabajos realizados'` y `'Notas para compras y visitas'`.

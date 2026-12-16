@@ -36,7 +36,7 @@ export function formatCodigoPedido(numero?: string, fallbackId?: string): string
 const ESTADOS: { valor: Presupuesto['estado']; etiqueta: string; color: string; bg: string; icono: React.ElementType }[] = [
   { valor: 'Borrador', etiqueta: 'Borrador', color: 'text-zinc-600', bg: 'bg-zinc-100', icono: FileText },
   { valor: 'Enviado', etiqueta: 'Enviado', color: 'text-red-600', bg: 'bg-sky-100', icono: Send },
-  { valor: 'Descargado y enviado fuera de Salamandra', etiqueta: 'Descargado y enviado fuera de Salamandra', color: 'text-teal-700', bg: 'bg-teal-100', icono: Download },
+  { valor: 'Descargado y enviado fuera de Salamandra', etiqueta: 'Descargado y enviado por mail', color: 'text-teal-700', bg: 'bg-teal-100', icono: Download },
   { valor: 'En espera', etiqueta: 'En espera', color: 'text-amber-600', bg: 'bg-amber-100', icono: Clock },
   { valor: 'Aprobado', etiqueta: 'Aprobado', color: 'text-emerald-600', bg: 'bg-emerald-100', icono: CheckCircle },
   { valor: 'Rechazado', etiqueta: 'Rechazado', color: 'text-red-600', bg: 'bg-red-100', icono: Ban },

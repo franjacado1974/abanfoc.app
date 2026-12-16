@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Search, X, Plus, Clock, CheckCircle, FileText, Trash2, Edit, Save,
@@ -112,6 +112,32 @@ export default function Pedidos() {
       unsubAlbaranes();
     };
   }, []);
+
+  // Sincronizar automáticamente a "Completado" cualquier pedido que ya tenga un albarán asociado
+  const syncedCompletadosRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (pedidos.length === 0 || albaranes.length === 0) return;
+    const normPed = (v: string) => v.trim().toUpperCase().replace(/^(PDV|PRV|PRE|PED)[-\s.]*/i, '');
+    pedidos.forEach(ped => {
+      if (ped.estado === 'Completado') return;
+      const docId = (ped as any)._docId || ped.id;
+      if (!docId || syncedCompletadosRef.current.has(docId)) return;
+      const codigoPDV = ped.numeroPedido || (ped.id ? `PDV ${ped.id.replace(/^(PDV|PRV|PRE|PED)[-\s]*/i, '')}` : '');
+      const pedNorm = ped.numeroPedido ? normPed(ped.numeroPedido) : (codigoPDV ? normPed(codigoPDV) : '');
+      const albMatch = albaranes.find(alb =>
+        ((alb as any).pedidoId && ((alb as any).pedidoId === docId || (alb as any).pedidoId === ped.id)) ||
+        (ped.numeroPedido && alb.numeroPedido === ped.numeroPedido) ||
+        (codigoPDV && alb.numeroPedido === codigoPDV) ||
+        (pedNorm && alb.numeroPedido && normPed(alb.numeroPedido) === pedNorm)
+      );
+      if (albMatch) {
+        syncedCompletadosRef.current.add(docId);
+        updatePedido(docId, { estado: 'Completado', albaranId: albMatch.id } as any).catch(e => {
+          console.error('Error al sincronizar pedido completado:', e);
+        });
+      }
+    });
+  }, [pedidos, albaranes]);
 
   // Detectar si venimos de aprobar un presupuesto para abrir Nuevo Pedido de inmediato
   useEffect(() => {
@@ -451,6 +477,7 @@ export default function Pedidos() {
           centroNombreLibre,
           tecnicoId: tecnicos.length > 0 ? tecnicos[0].id : '',
           numeroPedido,
+          pedidoId: (ped as any)._docId || ped.id || '',
           titulo,
           fechaCreacion: ped.fechaCreacion || new Date().toISOString(),
           items
@@ -499,10 +526,13 @@ export default function Pedidos() {
     }
 
     // Líneas del pedido
-    let lineasPDF: { familia?: string; concepto: string; descripcion?: string; codigo?: string; fotoUrl?: string; cantidad: number; precioUnidad: number; subtotal: number }[] = [];
+    let lineasPDF: { tipo?: string; capitulo?: string; capituloId?: string; familia?: string; concepto: string; descripcion?: string; codigo?: string; fotoUrl?: string; cantidad: number; precioUnidad: number; subtotal: number }[] = [];
 
     if (matchPresupuesto?.lineas && matchPresupuesto.lineas.length > 0) {
       lineasPDF = matchPresupuesto.lineas.map(l => ({
+        tipo: l.tipo,
+        capitulo: l.capitulo,
+        capituloId: l.capituloId,
         familia: l.familia,
         concepto: l.concepto,
         descripcion: l.descripcion,
@@ -514,6 +544,9 @@ export default function Pedidos() {
       }));
     } else if (ped.items && ped.items.length > 0) {
       lineasPDF = ped.items.map(l => ({
+        tipo: (l as any).tipo,
+        capitulo: (l as any).capitulo,
+        capituloId: (l as any).capituloId,
         familia: (l as any).familia,
         concepto: l.concepto,
         descripcion: l.descripcion,
@@ -531,6 +564,8 @@ export default function Pedidos() {
     }
 
     const subtotal = matchPresupuesto?.subtotal ?? lineasPDF.reduce((sum, l) => sum + l.subtotal, 0);
+    const descuentoPorcentaje = (ped as any).descuentoPorcentaje ?? matchPresupuesto?.descuentoPorcentaje;
+    const descuentoImporte = (ped as any).descuentoImporte ?? matchPresupuesto?.descuentoImporte;
     const iva = matchPresupuesto?.iva ?? (subtotal * 0.21);
     const total = matchPresupuesto?.total ?? (subtotal + iva);
     const notas = matchPresupuesto?.notas || ped.notas || '';
@@ -545,11 +580,13 @@ export default function Pedidos() {
       estado: 'Aprobado',
       lineas: lineasPDF,
       subtotal,
+      descuentoPorcentaje,
+      descuentoImporte,
       iva,
       total,
       notas,
       esPedido: true,
-      tituloDocumento: sinValorar ? 'PEDIDO DE VENTA (SIN VALORAR)' : 'PEDIDO DE VENTA',
+      tituloDocumento: 'PEDIDO DE VENTA',
       sinValorar
     }, empresaSeleccionada);
   };
@@ -911,7 +948,7 @@ export default function Pedidos() {
           {accionesModalItem && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
               <div 
-                className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-150"
+                className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-150"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Cabecera oscura moderna */}
@@ -939,15 +976,15 @@ export default function Pedidos() {
                 </div>
 
                 {/* Subcabecera con información resumida */}
-                <div className="px-6 py-3 bg-slate-50 border-b border-slate-100 flex items-center gap-2 flex-wrap text-xs">
+                <div className="px-6 py-3 bg-slate-50 border-b border-slate-100 flex items-center gap-2 flex-wrap sm:flex-nowrap text-xs">
                   {accionesModalItem.fechaCreacion && (
-                    <span className="inline-flex items-center gap-1 font-medium text-slate-600 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                    <span className="inline-flex items-center gap-1 font-medium text-slate-600 bg-white px-2.5 py-1 rounded-lg border border-slate-200 whitespace-nowrap shrink-0">
                       <Calendar className="w-3.5 h-3.5 text-red-500" />
                       {formatFecha(accionesModalItem.fechaCreacion)}
                     </span>
                   )}
                   {accionesModalItem.numeroPedido && (
-                    <span className="font-mono font-medium text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200/80">
+                    <span className="font-mono font-medium text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200/80 whitespace-nowrap shrink-0">
                       {accionesModalItem.numeroPedido}
                     </span>
                   )}
@@ -955,16 +992,23 @@ export default function Pedidos() {
                     const matchCli = clientes.find(c => c.id === accionesModalItem.clienteId || (c as any)._docId === accionesModalItem.clienteId);
                     const nomCli = matchCli?.nombre || (accionesModalItem as any).nombreCliente || '';
                     return nomCli ? (
-                      <span className="inline-flex items-center gap-1 text-slate-600 bg-white px-2.5 py-1 rounded-lg border border-slate-200 truncate max-w-[200px]">
+                      <span className="inline-flex items-center gap-1 text-slate-600 bg-white px-2.5 py-1 rounded-lg border border-slate-200 min-w-0">
                         <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         <span className="truncate">{nomCli}</span>
                       </span>
                     ) : null;
                   })()}
                   {(() => {
-                    const imp = (accionesModalItem as any).total || accionesModalItem.items.reduce((s, i) => s + (Number(i.subtotal) || 0), 0);
+                    const matchPresModal = presupuestos.find(p =>
+                      (accionesModalItem.presupuestoId && (p.id === accionesModalItem.presupuestoId || (p as any)._docId === accionesModalItem.presupuestoId)) ||
+                      (accionesModalItem.numeroPedido && p.pedidoId === accionesModalItem.numeroPedido)
+                    );
+                    const impBase = accionesModalItem.items.reduce((s, i) => s + (Number(i.subtotal) || 0), 0);
+                    const descPorc = Number((accionesModalItem as any).descuentoPorcentaje ?? matchPresModal?.descuentoPorcentaje) || 0;
+                    const descImp = Number((accionesModalItem as any).descuentoImporte ?? matchPresModal?.descuentoImporte) || (impBase * descPorc / 100);
+                    const imp = (accionesModalItem as any).total || matchPresModal?.total || Math.max(0, impBase - descImp);
                     return (
-                      <span className="font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/80 ml-auto">
+                      <span className="font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/80 ml-auto whitespace-nowrap shrink-0">
                         {formatMoneda(imp)}
                       </span>
                     );

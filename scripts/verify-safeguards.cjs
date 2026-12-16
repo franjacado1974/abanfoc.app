@@ -3219,6 +3219,56 @@ if (fs.existsSync(pdfGenPath)) {
     }
   }
 
+  // REGLA 162: Presupuestos mail, PDV descuentos y modal, menú Compras, Pedidos Completados y Panel Técnico centrado
+  if (fs.existsSync(presPath153)) {
+    const pres162 = fs.readFileSync(presPath153, 'utf8');
+    if (!pres162.includes("etiqueta: 'Descargado y enviado por mail'")) {
+      errors.push('CRÍTICO: Presupuestos.tsx debe mostrar la etiqueta "Descargado y enviado por mail" (REGLA 162).');
+    }
+  }
+  if (fs.existsSync(pedPath157)) {
+    const ped162 = fs.readFileSync(pedPath157, 'utf8');
+    if (
+      !ped162.includes("tituloDocumento: 'PEDIDO DE VENTA'") ||
+      !ped162.includes('descuentoPorcentaje') ||
+      !ped162.includes('max-w-2xl') ||
+      !ped162.includes('matchPresModal') ||
+      !ped162.includes('syncedCompletadosRef')
+    ) {
+      errors.push('CRÍTICO: Pedidos.tsx debe mantener título PEDIDO DE VENTA, descuentos en PDF, modal max-w-2xl con descuento y sincronización a Completado (REGLA 162).');
+    }
+  }
+  if (fs.existsSync(pdfGenPath)) {
+    const pdf162 = fs.readFileSync(pdfGenPath, 'utf8');
+    if (!pdf162.includes("tituloEncabezado = esPdv ? 'PEDIDO DE VENTA' : 'PRESUPUESTO (SIN VALORAR)'")) {
+      errors.push('CRÍTICO: pdfGenerator.ts debe imprimir PEDIDO DE VENTA sin "(SIN VALORAR)" en pedidos (REGLA 162).');
+    }
+  }
+  if (fs.existsSync(albPath148)) {
+    const alb162 = fs.readFileSync(albPath148, 'utf8');
+    if (!alb162.includes('updatePedido') || !alb162.includes('Error al marcar pedido como Completado')) {
+      errors.push('CRÍTICO: Albaranes.tsx debe marcar automáticamente el pedido asociado como Completado al crear un albarán (REGLA 162).');
+    }
+  }
+  const idxOps162 = sidebar155.indexOf("id: 'operaciones'");
+  const idxCompMenu162 = sidebar155.indexOf("id: 'compras_menu'");
+  const idxDocs162 = sidebar155.indexOf("id: 'documentos'");
+  if (!(idxOps162 !== -1 && idxCompMenu162 > idxOps162 && idxDocs162 > idxCompMenu162)) {
+    errors.push('CRÍTICO: Sidebar.tsx debe mantener la categoría Compras (compras_menu) entre Operaciones y Documentos (REGLA 162).');
+  }
+  const dashTecPath162 = path.join(__dirname, '..', 'src', 'DashboardTecnico.tsx');
+  if (fs.existsSync(dashTecPath162)) {
+    const dt162 = fs.readFileSync(dashTecPath162, 'utf8');
+    if (
+      !dt162.includes('w-20 h-20 sm:w-24 sm:h-24') ||
+      !dt162.includes("description: 'Reparaciones e instalaciones'") ||
+      !dt162.includes("description: 'Albaranes de trabajos realizados'") ||
+      !dt162.includes("description: 'Notas para compras y visitas'")
+    ) {
+      errors.push('CRÍTICO: DashboardTecnico.tsx debe mantener iconos circulares uniformes w-20/w-24 centrados y las descripciones actualizadas (REGLA 162).');
+    }
+  }
+
 // Resultado de la verificación
 if (errors.length > 0) {
   console.error('\n❌ ERROR CRÍTICO DE BLINDAJE INTEGRAL (AGENTS.md):');

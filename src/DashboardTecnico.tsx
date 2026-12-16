@@ -451,7 +451,7 @@ function DashboardHome({ loggedUser, onLogout, onNavigate }: DashboardTecnicoPro
     {
       id: 'partes-trabajo' as TecnicoView,
       title: 'Partes de Trabajo',
-      description: 'Reparaciones, instalaciones, pruebas y avisos',
+      description: 'Reparaciones e instalaciones',
       icon: HardHat,
       badgeLabel: 'Operaciones',
       bgColor: 'bg-blue-500 text-white',
@@ -470,7 +470,7 @@ function DashboardHome({ loggedUser, onLogout, onNavigate }: DashboardTecnicoPro
     {
       id: 'albaranes' as TecnicoView,
       title: 'Albaranes',
-      description: 'Consulta y gestiona albaranes de entrega',
+      description: 'Albaranes de trabajos realizados',
       icon: FileCheck,
       bgColor: 'bg-emerald-500/10 text-emerald-600',
       iconColor: 'text-emerald-600',
@@ -488,7 +488,7 @@ function DashboardHome({ loggedUser, onLogout, onNavigate }: DashboardTecnicoPro
     {
       id: 'notas' as TecnicoView,
       title: 'Notas',
-      description: 'Bloc de notas compartido (Compras, Visitas...)',
+      description: 'Notas para compras y visitas',
       icon: StickyNote,
       bgColor: 'bg-amber-500/10 text-amber-600',
       iconColor: 'text-amber-600',
@@ -601,21 +601,14 @@ function DashboardHome({ loggedUser, onLogout, onNavigate }: DashboardTecnicoPro
                 onKeyDown={card.clickable ? (e) => { if (e.key === 'Enter') handleCardClick(card.id); } : undefined}
                 className={`group relative bg-white rounded-2xl border ${isBuzonUnread ? 'border-red-400 shadow-red-100 ring-2 ring-red-400/20' : `${card.borderColor} ${card.hoverBorder}`} shadow-xs hover:shadow-md transition-all duration-200 p-3 sm:p-4 flex flex-col justify-between min-h-[130px] sm:min-h-[152px] ${card.clickable ? 'cursor-pointer active:scale-[0.98] select-none' : ''}`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className={`text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md shrink-0 ${
-                    isBuzonUnread
-                      ? 'bg-red-600 text-white animate-pulse shadow-[0_0_8px_rgba(220,38,38,0.7)]'
-                      : `${card.badgeBg} ${card.badgeText}`
-                  }`}>
-                    {isBuzonUnread ? '¡Aviso!' : card.badgeLabel}
-                  </span>
+                <div className="flex items-center justify-center">
                   {(() => {
                     const customIcons: Record<string, { src: string; imgClass: string; wrapClass: string }> = {
                       calendario: { src: '/calendario-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.08]', wrapClass: 'rounded-full overflow-hidden bg-[#f4b400]' },
-                      catalogo: { src: '/catalogo-icon.jpg', imgClass: 'w-full h-full object-cover', wrapClass: 'rounded-full overflow-hidden' },
+                      catalogo: { src: '/catalogo-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.15]', wrapClass: 'rounded-full overflow-hidden' },
                       partes: { src: '/partes-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.08]', wrapClass: 'rounded-full overflow-hidden bg-[#38bdf8]' },
                       'partes-trabajo': { src: '/partes-trabajo-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.08]', wrapClass: 'rounded-full overflow-hidden bg-[#dc2626]' },
-                      albaranes: { src: '/albaranes-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.05]', wrapClass: 'rounded-full overflow-hidden' },
+                      albaranes: { src: '/albaranes-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.08]', wrapClass: 'rounded-full overflow-hidden' },
                       notas: { src: '/notas-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.08]', wrapClass: 'rounded-full overflow-hidden bg-[#e6007e]' },
                       centros: { src: '/centros-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.08]', wrapClass: 'rounded-full overflow-hidden bg-[#0066cc]' },
                       buzon: { src: '/buzon-icon.jpg', imgClass: 'w-full h-full object-cover scale-[1.08]', wrapClass: 'rounded-full overflow-hidden bg-[#2f3640]' },
@@ -623,7 +616,7 @@ function DashboardHome({ loggedUser, onLogout, onNavigate }: DashboardTecnicoPro
                     const custom = customIcons[card.id];
                     if (custom) {
                       return (
-                        <div className="relative w-16 h-16 sm:w-20 sm:h-20 shrink-0 transition-transform group-hover:scale-105">
+                        <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 transition-transform group-hover:scale-105">
                           <div className={`w-full h-full flex items-center justify-center ${custom.wrapClass}`}>
                             <img src={custom.src} alt={card.title} className={custom.imgClass} />
                           </div>
@@ -634,8 +627,8 @@ function DashboardHome({ loggedUser, onLogout, onNavigate }: DashboardTecnicoPro
                       );
                     }
                     return (
-                      <div className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl ${card.bgColor} flex items-center justify-center transition-transform group-hover:scale-105 shadow-xs shrink-0`}>
-                        <Icon className={`w-9 h-9 sm:w-11 sm:h-11 ${card.iconColor}`} />
+                      <div className={`relative w-20 h-20 sm:w-24 sm:h-24 rounded-full ${card.bgColor} flex items-center justify-center transition-transform group-hover:scale-105 shadow-xs shrink-0`}>
+                        <Icon className={`w-10 h-10 sm:w-12 sm:h-12 ${card.iconColor}`} />
                         {isBuzonUnread && (
                           <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-600 rounded-full animate-pulse shadow-[0_0_10px_rgba(220,38,38,0.9)] border-2 border-white" />
                         )}
@@ -644,19 +637,18 @@ function DashboardHome({ loggedUser, onLogout, onNavigate }: DashboardTecnicoPro
                   })()}
                 </div>
 
-                <div className="mt-2 sm:mt-3">
-                  <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center justify-between">
+                <div className="mt-2 sm:mt-3 text-center">
+                  <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center justify-center">
                     <span className="truncate">{card.title}</span>
-                    <span className="text-xs text-slate-400 font-semibold opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all">→</span>
                   </h2>
-                  <p className="text-[11px] sm:text-xs text-slate-500 line-clamp-2 leading-snug mt-1">{card.description}</p>
+                  <p className="text-[11px] sm:text-xs text-slate-500 line-clamp-2 leading-snug mt-1 text-center">{card.description}</p>
                 </div>
 
-                <div className="flex items-center gap-3 pt-2 sm:pt-2.5 border-t border-slate-100 mt-1.5">
+                <div className="flex items-center justify-center flex-wrap gap-2 sm:gap-3 pt-2 sm:pt-2.5 border-t border-slate-100 mt-1.5">
                   {card.stats.map((stat) => (
-                    <div key={stat.label} className="flex items-baseline gap-1.5">
-                      <p className={`text-lg sm:text-xl font-black ${card.textColor} leading-none`}>{stat.value}</p>
-                      <p className="text-[10px] text-slate-400 font-medium truncate">{stat.label}</p>
+                    <div key={stat.label} className="flex items-baseline gap-1">
+                      <p className={`text-sm sm:text-base font-extrabold ${card.textColor} leading-none`}>{stat.value}</p>
+                      <p className="text-[9.5px] sm:text-[10px] text-slate-400 font-medium truncate">{stat.label}</p>
                     </div>
                   ))}
                 </div>

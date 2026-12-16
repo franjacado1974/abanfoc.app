@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, FileDigit, Download, Eye, Search, CheckCircle2, Circle, Clock, Trash2, Plus, Building2, MapPin, Save, Trash, Edit, Copy, Maximize2, X, Signature, ArrowUp, ArrowDown, ArrowUpDown, GripVertical, ChevronUp, ChevronDown, Wand2, Calendar } from 'lucide-react';
-import { addAlbaran, updateAlbaran, deleteAlbaran, subscribeAlbaranes, subscribeEmpresas, subscribeTecnicos, subscribeCentros, subscribeClientes, subscribeTrabajos, db, resolverPrecioUnitarioContrato, obtenerEmpresaAvanfoc, type Albaran, type Cliente, type Centro, type Equipo, type Tecnico, type Empresa, type TrabajoConfig, updateParte, updateReparacion, updateInstalacion, updateUrgencia, obtenerSiguienteNumeroAlbaran, extraerSufijoSecuencia, obtenerEmpresaPorDefecto } from './firebase';
+import { addAlbaran, updateAlbaran, deleteAlbaran, subscribeAlbaranes, subscribeEmpresas, subscribeTecnicos, subscribeCentros, subscribeClientes, subscribeTrabajos, db, resolverPrecioUnitarioContrato, obtenerEmpresaAvanfoc, type Albaran, type Cliente, type Centro, type Equipo, type Tecnico, type Empresa, type TrabajoConfig, updateParte, updateReparacion, updateInstalacion, updateUrgencia, updatePedido, obtenerSiguienteNumeroAlbaran, extraerSufijoSecuencia, obtenerEmpresaPorDefecto } from './firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { generarAlbaranPDF, generarAlbaranPDFView } from './pdfGenerator';
 import ConfirmationModal from './ConfirmationModal';
@@ -442,7 +442,8 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro, em
           instalacionId: prefill.instalacionId || '',
           urgenciaId: prefill.urgenciaId || '',
           parteId: prefill.parteId || '',
-        });
+          pedidoId: prefill.pedidoId || '',
+        } as any);
         setEditingId(null);
         setView('form');
 
@@ -1006,6 +1007,51 @@ export default function Albaranes({ isTecnicoMode = false, tipoAlbaranFiltro, em
             localStorage.setItem('firecheck_db_instalaciones', JSON.stringify(updatedInsts));
           } catch (error) {
             console.error("Error al vincular albarán a la instalación:", error);
+          }
+        }
+
+        // Si proviene de un pedido de venta (por pedidoId o numeroPedido), marcarlo automáticamente como Completado
+        const pedidoIdVinc = (albaranToSave as any).pedidoId;
+        const numPedidoVinc = (albaranToSave.numeroPedido || '').trim();
+        if (pedidoIdVinc || numPedidoVinc) {
+          try {
+            const normPed = (v: string) => v.trim().toUpperCase().replace(/^(PDV|PRV|PRE|PED)[-\s.]*/i, '');
+            const numPedNorm = numPedidoVinc ? normPed(numPedidoVinc) : '';
+            const storedPedidos = JSON.parse(localStorage.getItem('firecheck_db_pedidos') || '[]');
+            let targetDocIds: string[] = [];
+            const matchedLocal = storedPedidos.filter((p: any) =>
+              (pedidoIdVinc && (p._docId === pedidoIdVinc || p.id === pedidoIdVinc)) ||
+              (numPedidoVinc && p.numeroPedido && (p.numeroPedido === numPedidoVinc || normPed(p.numeroPedido) === numPedNorm))
+            );
+            if (matchedLocal.length > 0) {
+              targetDocIds = matchedLocal.map((p: any) => p._docId || p.id).filter(Boolean);
+            } else {
+              const { collection, getDocs } = await import('firebase/firestore');
+              const snapPed = await getDocs(collection(db, 'pedidos'));
+              snapPed.docs.forEach(d => {
+                const pData = d.data() as any;
+                if (
+                  (pedidoIdVinc && (d.id === pedidoIdVinc || pData.id === pedidoIdVinc)) ||
+                  (numPedidoVinc && pData.numeroPedido && (pData.numeroPedido === numPedidoVinc || normPed(pData.numeroPedido) === numPedNorm))
+                ) {
+                  targetDocIds.push(d.id);
+                }
+              });
+            }
+            for (const pedDocId of targetDocIds) {
+              await updatePedido(pedDocId, { estado: 'Completado', albaranId: finalId } as any);
+            }
+            if (storedPedidos.length > 0) {
+              const updatedPedidos = storedPedidos.map((p: any) => {
+                const pDoc = p._docId || p.id;
+                return targetDocIds.includes(pDoc)
+                  ? { ...p, estado: 'Completado', albaranId: finalId }
+                  : p;
+              });
+              localStorage.setItem('firecheck_db_pedidos', JSON.stringify(updatedPedidos));
+            }
+          } catch (error) {
+            console.error("Error al marcar pedido como Completado:", error);
           }
         }
 

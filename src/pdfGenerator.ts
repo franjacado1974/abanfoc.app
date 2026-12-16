@@ -6958,7 +6958,7 @@ export const generarPresupuestoPDF = async (
   const esPdv = !!presupuesto.esPedido || (presupuesto.numeroPresupuesto && /^(PDV|PDR|PDI|PDA)/i.test(presupuesto.numeroPresupuesto.trim()));
   let tituloEncabezado = presupuesto.tituloDocumento || (esPdv ? 'PEDIDO DE VENTA' : 'PRESUPUESTO');
   if (esSinValorar && !presupuesto.tituloDocumento) {
-    tituloEncabezado = esPdv ? 'PEDIDO DE VENTA (SIN VALORAR)' : 'PRESUPUESTO (SIN VALORAR)';
+    tituloEncabezado = esPdv ? 'PEDIDO DE VENTA' : 'PRESUPUESTO (SIN VALORAR)';
   }
 
   y = 37;
