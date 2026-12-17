@@ -552,7 +552,7 @@ export function evaluarAnomaliasPorFecha(eq: any, sistema?: any, items?: Checkli
     return resultadoBase;
 }
 
-export const TEXTO_AVISO_PROXIMIDAD_EXTINTOR = "Se informa de fecha próxima a operación obligatoria del equipo. Posible retimbrado o sustitución en el  próximo mantenimiento.";
+export const TEXTO_AVISO_PROXIMIDAD_EXTINTOR = "Se informa que se acerca la fecha de retimbrado o sustitución de este equipo en los próximos 3 meses.";
 
 export function evaluarObservacionesPorFecha(eq: any, sistema?: any): string {
     let rawObs = typeof eq?.observaciones === 'string' ? eq.observaciones : '';
@@ -597,11 +597,12 @@ export function evaluarObservacionesPorFecha(eq: any, sistema?: any): string {
     lineas = lineas.filter((l: string) => {
         const trimmed = l.trim();
         return !trimmed.includes("Se informa de fecha próxima a operación obligatoria") &&
-               !trimmed.includes("Posible retimbrado o sustitución");
+               !trimmed.includes("Posible retimbrado o sustitución") &&
+               !trimmed.includes("Se informa que se acerca la fecha de retimbrado o sustitución");
     });
 
     if (seAproxima) {
-        if (!lineas.some((l: string) => l.includes("Se informa de fecha próxima a operación obligatoria"))) {
+        if (!lineas.some((l: string) => l.includes("Se informa que se acerca la fecha de retimbrado o sustitución"))) {
             if (lineas.length === 1 && lineas[0].trim() === '') {
                 lineas = [TEXTO_AVISO_PROXIMIDAD_EXTINTOR];
             } else {

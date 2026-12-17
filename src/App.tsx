@@ -154,6 +154,13 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
       return '/bg-login.jpg';
     }
   });
+  const [bgLoginEnabled, setBgLoginEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('firecheck_login_bg_enabled') !== 'false';
+    } catch {
+      return true;
+    }
+  });
 
   useEffect(() => {
     const unsub = subscribeLoaderConfig((config) => {
@@ -161,6 +168,12 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
         setBgLoginImage(config.fondoLoginUrl);
         try {
           localStorage.setItem('firecheck_login_bg', config.fondoLoginUrl);
+        } catch { /* ignore */ }
+      }
+      if (typeof config?.fondoLoginEnabled === 'boolean') {
+        setBgLoginEnabled(config.fondoLoginEnabled);
+        try {
+          localStorage.setItem('firecheck_login_bg_enabled', String(config.fondoLoginEnabled));
         } catch { /* ignore */ }
       }
     });
@@ -290,7 +303,7 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
   return (
     <div 
       className="min-h-screen bg-cover bg-center bg-no-repeat flex items-center justify-center p-4 bg-zinc-200"
-      style={{ backgroundImage: `url('${bgLoginImage}')` }}
+      style={bgLoginEnabled ? { backgroundImage: `url('${bgLoginImage}')` } : undefined}
     >
       {/* ─── VISTA 1: DOS TARJETAS PRINCIPALES (SELECCIÓN) ─── */}
       {viewMode === 'cards' && (
@@ -373,9 +386,12 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
           <div className="flex items-center justify-between mb-4">
             <button
               onClick={() => setViewMode('cards')}
-              className="flex items-center gap-1.5 text-xs font-bold text-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer py-1 px-2 rounded-lg hover:bg-zinc-100"
+              className="flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-slate-900 transition-colors cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" /> Volver
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                <ArrowLeft className="w-4 h-4" />
+              </span>
+              Atrás
             </button>
             <span className="text-[10px] font-black uppercase tracking-wider bg-orange-100 text-orange-700 px-2.5 py-0.5 rounded-full">
               Fichaje Rápido
@@ -505,9 +521,12 @@ function Login({ usuarios: initialUsuarios, onLogin }: { usuarios: Usuario[], on
           <div className="flex items-center justify-between mb-3">
             <button
               onClick={() => setViewMode('cards')}
-              className="flex items-center gap-1.5 text-xs font-bold text-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer py-1 px-2 rounded-lg hover:bg-zinc-100"
+              className="flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-slate-900 transition-colors cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" /> Volver
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                <ArrowLeft className="w-4 h-4" />
+              </span>
+              Atrás
             </button>
             <span className="text-[10px] font-black uppercase tracking-wider bg-zinc-200 text-zinc-700 px-2 py-0.5 rounded-full">
               Sistema

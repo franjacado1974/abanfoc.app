@@ -264,10 +264,26 @@ export function extraerReporteAnomalias(
       if (lista.some(a => a.toLowerCase().includes('extintor caducado'))) {
         lista = lista.filter(a => !a.toLowerCase().includes('extintor necesita retimbr'));
       }
-      const obsTxt =
+      const rawObsTxt =
         typeof eq.observaciones === 'string' && eq.observaciones.trim() !== ''
           ? eq.observaciones.trim()
-          : undefined;
+          : '';
+      const obsTxt = rawObsTxt
+        ? rawObsTxt
+            .split(/\r?\n/)
+            .map((l: string) => {
+              const t = l.trim();
+              if (!t) return '';
+              const tlNorm = t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+              if (tlNorm.includes('fecha proxima a operacion obligatoria') || tlNorm.includes('posible retimbrado o sustitucion')) {
+                return 'Se informa que se acerca la fecha de retimbrado o sustitución de este equipo en los próximos 3 meses.';
+              }
+              return t;
+            })
+            .filter(Boolean)
+            .filter((l: string, idx: number, arr: string[]) => arr.indexOf(l) === idx)
+            .join('\n')
+        : undefined;
       const ubicacionEq = obtenerUbicacionEquipo(eq, sist, checklistItemsSist);
       const tipoEq = obtenerTipoEquipo(eq, sist, checklistItemsSist);
       for (const item of lista) {
@@ -524,7 +540,7 @@ export const generarReporteAnomaliasPDF = async (
     const gruposList = Array.from(gruposPorEquipo.values());
     const tableBody = gruposList.map((g, idx) => {
       const textoCol = g.observacion
-        ? `${g.anomalias.join('\n')}\nObservación: ${g.observacion}`
+        ? `${g.anomalias.join('\n')}\nObservaciones: ${g.observacion}`
         : g.anomalias.join('\n');
       return [
         String(idx + 1),

@@ -2146,3 +2146,17 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
   - Al crear un albarán vinculado por `pedidoId` o `numeroPedido`, `Albaranes.tsx` actualiza el pedido a `estado: 'Completado'` con `albaranId`; `Pedidos.tsx` sincroniza también pedidos previos con albarán asociado (`syncedCompletadosRef`).
 - **Tarjetas del Panel Técnico (`src/DashboardTecnico.tsx`)**:
   - Sin etiqueta superior de color (`badgeLabel`), iconos circulares uniformes y ampliados (`w-20 h-20 sm:w-24 sm:h-24`, `scale-[1.15]` en Catálogo), títulos, descripciones y estadísticas centrados, pie compacto (`text-sm sm:text-base` y `text-[9.5px] sm:text-[10px]`), y descripciones `'Reparaciones e instalaciones'`, `'Albaranes de trabajos realizados'` y `'Notas para compras y visitas'`.
+
+---
+
+## REGLA 163 — Blindaje de Aviso Proximidad en Azul, Partes Abiertos para Todos los Técnicos, Botón Atrás Login, Loader 3s y ON/OFF Imágenes Inicio (`RevisionChecklist.tsx`, `SistemaExtintores.tsx`, `pdfGenerator.ts`, `pdfReporteAnomaliasGenerator.ts`, `PartesTecnico.tsx`, `Loader.tsx`, `App.tsx`, `Ajustes.tsx`, `firebase.tsx`, `main.tsx`)
+- **Aviso de Proximidad de Retimbrado/Sustitución y Color Azul (`src/RevisionChecklist.tsx`, `src/components/RevisionSistemas/SistemaExtintores.tsx`, `src/pdfGenerator.ts`, `src/pdfReporteAnomaliasGenerator.ts`)**:
+  - `TEXTO_AVISO_PROXIMIDAD_EXTINTOR` debe ser `"Se informa que se acerca la fecha de retimbrado o sustitución de este equipo en los próximos 3 meses."`.
+  - En `SistemaExtintores.tsx` y `pdfGenerator.ts` (`determinarEstadoFecha`), las fechas próximas en ≤ 3 meses (`57–59` / `237–239` meses) se muestran en **azul** (`isWarningDate` / `[0, 82, 204]`), reservando el **rojo** (`isErrorDate` / `[200, 0, 0]`) únicamente cuando ya ha caducado.
+  - En `pdfGenerator.ts` y `pdfReporteAnomaliasGenerator.ts`, se imprime siempre **`Observaciones: `** y se sustituye al vuelo cualquier texto antiguo `"Se informa de fecha próxima a operación obligatoria..."` por el nuevo texto incluso en revisiones ya hechas.
+- **Visibilidad de Todos los Partes Activos para Técnicos (`src/PartesTecnico.tsx`)**:
+  - `partesDelTecnico` muestra todos los partes con `p.estado !== 'Cerrado'` a cualquier operario con rol de técnico sin filtrar por técnico asignado.
+- **Botón Atrás Azul, Loader Segmentado de 3 Segundos y Controles ON/OFF (`src/App.tsx`, `src/components/Loader.tsx`, `src/Ajustes.tsx`, `src/firebase.tsx`, `src/main.tsx`)**:
+  - En `App.tsx` (login y control horario), el botón de retroceso usa círculo azul con flecha blanca y texto `Atrás`.
+  - En `Loader.tsx`, barra segmentada de **3 segundos** (`duration = 3000`, `0%` a `100%` sin bucle), porcentaje visible y texto `Cargando información y entorno de Salamandra`.
+  - En `Ajustes.tsx` (`view === 'loader_image'`), `firebase.tsx`, `Loader.tsx`, `App.tsx` y `main.tsx`, cada una de las 3 tarjetas dispone de su interruptor **ON / OFF** (`loaderEnabled`, `fondoLoginEnabled`, `fondoLoaderEnabled`).

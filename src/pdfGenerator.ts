@@ -408,7 +408,7 @@ export function equipoTieneAnomalias(eq: any, checkItemsDeSistema: any[] = []): 
   return false;
 }
 
-export function determinarSiFechaEsInvalida(
+export function determinarEstadoFecha(
   eq: any,
   key: string,
   label: string,
@@ -416,8 +416,8 @@ export function determinarSiFechaEsInvalida(
   esExtintor: boolean,
   keyFabOverride?: string,
   keyRetOverride?: string
-): boolean {
-  if (!eq) return false;
+): 'error' | 'warning' | null {
+  if (!eq) return null;
   const val = eq[key];
   const lbl = (label || '').toLowerCase();
   
@@ -444,12 +444,15 @@ export function determinarSiFechaEsInvalida(
       const today = new Date();
       
       if (esFab) {
-        if (!valFab || valFab === '-') return false;
+        if (!valFab || valFab === '-') return null;
         const dateFab = new Date(valFab);
         if (!isNaN(dateFab.getTime())) {
           const monthsSinceFab = (today.getFullYear() - dateFab.getFullYear()) * 12 + today.getMonth() - dateFab.getMonth();
-          if (monthsSinceFab >= 240 || monthsSinceFab >= 237) {
-            return true; // Caducado o se aproxima a caducidad >= 20 años (237 meses para aviso)
+          if (monthsSinceFab >= 240) {
+            return 'error'; // Caducado >= 20 años
+          }
+          if (monthsSinceFab >= 237) {
+            return 'warning'; // Se aproxima a caducidad >= 20 años (<= 3 meses)
           }
         }
       } else if (esRet) {
@@ -461,13 +464,19 @@ export function determinarSiFechaEsInvalida(
         
         if (isRetValid) {
           const monthsSinceRet = (today.getFullYear() - dateRet!.getFullYear()) * 12 + today.getMonth() - dateRet!.getMonth();
-          if (monthsSinceRet >= 60 || monthsSinceRet >= 57) {
-            return true; // Necesita retimbre o se aproxima >= 5 años
+          if (monthsSinceRet >= 60) {
+            return 'error'; // Necesita retimbre >= 5 años
+          }
+          if (monthsSinceRet >= 57) {
+            return 'warning'; // Se aproxima a retimbre (<= 3 meses)
           }
         } else if (isFabValid) {
           const monthsSinceFab = (today.getFullYear() - dateFab!.getFullYear()) * 12 + today.getMonth() - dateFab!.getMonth();
-          if (monthsSinceFab >= 60 || monthsSinceFab >= 57) {
-            return true; // Necesita retimbre desde fabricación >= 5 años
+          if (monthsSinceFab >= 60) {
+            return 'error'; // Necesita retimbre desde fabricación >= 5 años
+          }
+          if (monthsSinceFab >= 57) {
+            return 'warning'; // Se aproxima a retimbre desde fabricación (<= 3 meses)
           }
         }
       }
@@ -476,7 +485,7 @@ export function determinarSiFechaEsInvalida(
 
   // Si es una BIE (o el sistema es BIEs / Bocas de Incendio)
   if (esBie || lbl.includes('bie') || lbl.includes('boca')) {
-    if (!val || val === '-') return false;
+    if (!val || val === '-') return null;
     const esFabBie = lbl.includes('fabricaci') || lbl.includes('fecha fab');
     const esHidraBie = lbl.includes('hidra') || lbl.includes('prueba') || lbl.includes('manguera');
     
@@ -489,7 +498,7 @@ export function determinarSiFechaEsInvalida(
           diffYears--;
         }
         if (diffYears >= 20) {
-          return true; // Caducado >= 20 años
+          return 'error'; // Caducado >= 20 años
         }
       }
     }
@@ -503,13 +512,25 @@ export function determinarSiFechaEsInvalida(
           diffYears--;
         }
         if (diffYears >= 5) {
-          return true; // Necesita prueba hidráulica >= 5 años
+          return 'error'; // Necesita prueba hidráulica >= 5 años
         }
       }
     }
   }
 
-  return false;
+  return null;
+}
+
+export function determinarSiFechaEsInvalida(
+  eq: any,
+  key: string,
+  label: string,
+  esBie: boolean,
+  esExtintor: boolean,
+  keyFabOverride?: string,
+  keyRetOverride?: string
+): boolean {
+  return determinarEstadoFecha(eq, key, label, esBie, esExtintor, keyFabOverride, keyRetOverride) !== null;
 }
 
 export const esSistemaRociadoresPuestosPDF = (sistNombre?: string, sistTipo?: string, sistFamilia?: string): boolean => {
@@ -1803,11 +1824,11 @@ export const generarActaExtintoresPDF = async (
 
       // Los avisos de proximidad de caducidad/retimbrado van en Observaciones (azul), nunca como anomalía en rojo
       lines = lines.filter(line => {
-        const lLow = line.toLowerCase();
+        const lLow = line.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
         return !lLow.includes('se aproxima caducidad') &&
-               !lLow.includes('próxima a caducar') &&
                !lLow.includes('proxima a caducar') &&
-               !lLow.includes('fecha próxima a operación obligatoria');
+               !lLow.includes('fecha proxima a operacion obligatoria') &&
+               !lLow.includes('se acerca la fecha de retimbrado o sustitucion');
       });
 
       // Deduplicar líneas equivalentes (ej. eq.anomalias vs campo dinámico con/sin punto final)
@@ -1843,11 +1864,24 @@ export const generarActaExtintoresPDF = async (
       if (obsDinamico && !textObservacion.includes(obsDinamico)) {
         textObservacion = textObservacion ? `${textObservacion}\n${obsDinamico}` : obsDinamico;
       }
-      const obsLines: string[] = textObservacion.split(/\r?\n/).map((l: string) => l.trim()).filter(Boolean);
+      const TEXTO_PROX_NUEVO = 'Se informa que se acerca la fecha de retimbrado o sustitución de este equipo en los próximos 3 meses.';
+      const rawObsLines: string[] = textObservacion.split(/\r?\n/).map((l: string) => {
+        const t = l.trim();
+        if (!t) return '';
+        const tlNorm = t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        if (tlNorm.includes('fecha proxima a operacion obligatoria') || tlNorm.includes('posible retimbrado o sustitucion')) {
+          return TEXTO_PROX_NUEVO;
+        }
+        return t;
+      }).filter(Boolean);
+      const obsLines: string[] = [];
+      for (const l of rawObsLines) {
+        if (!obsLines.includes(l)) obsLines.push(l);
+      }
       const rawAnomStr = typeof eq.anomalias === 'string' ? eq.anomalias.toLowerCase() : '';
       const hadLegacyProximity = rawAnomStr.includes('se aproxima caducidad') || rawAnomStr.includes('próxima a caducar') || rawAnomStr.includes('proxima a caducar');
-      if (hadLegacyProximity && !obsLines.some((l: string) => l.toLowerCase().includes('fecha próxima a operación obligatoria') || l.toLowerCase().includes('se aproxima caducidad'))) {
-        obsLines.push('Se informa de fecha próxima a operación obligatoria del equipo. Posible retimbrado o sustitución en el próximo mantenimiento.');
+      if (hadLegacyProximity && !obsLines.some((l: string) => l.toLowerCase().includes('fecha próxima a operación obligatoria') || l.toLowerCase().includes('fecha de retimbrado o sustitución') || l.toLowerCase().includes('se aproxima caducidad'))) {
+        obsLines.push(TEXTO_PROX_NUEVO);
       }
       return obsLines;
     };
@@ -2126,7 +2160,7 @@ export const generarActaExtintoresPDF = async (
               doc.setTextColor(0, 82, 204);
               obsLines.forEach((lineText: string, idx: number) => {
                 const cleanLine = lineText.replace(/^observaci[óo]n(?:es)?:\s*/i, '').replace(/^[-\s–—•*]+/g, '').trim();
-                const fullString = `- ${idx === 0 && anomaliasLines.length === 0 ? 'Observaciones: ' : (idx === 0 && anomaliasLines.length > 0 ? 'Observación: ' : '')}${cleanLine}`;
+                const fullString = `- ${idx === 0 ? 'Observaciones: ' : ''}${cleanLine}`;
                 const wrappedLines: string[] = doc.splitTextToSize(fullString, maxTextWidth - 4);
 
                 wrappedLines.forEach((wLine) => {
@@ -3473,20 +3507,32 @@ export const generarActaExtintoresPDF = async (
                   const esBie = title.toUpperCase().includes('BIE') || title.toUpperCase().includes('BOCA') || (typeof eq.nombre === 'string' ? eq.nombre : '').toUpperCase().includes('BIE') || (typeof eq.clase === 'string' ? eq.clase : '').toUpperCase().includes('BIE');
 
                   if (data.column.index === 1 && item1 && item1.tipoRespuesta === 'fecha') {
-                    if (determinarSiFechaEsInvalida(eq, item1.key, item1.label || '', esBie, esExtintor, itemFechaFab?.key, itemRetimbre?.key || itemPruebaH?.key)) {
+                    const estF1 = determinarEstadoFecha(eq, item1.key, item1.label || '', esBie, esExtintor, itemFechaFab?.key, itemRetimbre?.key || itemPruebaH?.key);
+                    if (estF1 === 'error') {
                       data.cell.styles.textColor = [200, 0, 0];
+                      data.cell.styles.fontStyle = 'bold';
+                    } else if (estF1 === 'warning') {
+                      data.cell.styles.textColor = [0, 82, 204];
                       data.cell.styles.fontStyle = 'bold';
                     }
                   }
                   if (data.column.index === 3 && item2 && item2.tipoRespuesta === 'fecha') {
-                    if (determinarSiFechaEsInvalida(eq, item2.key, item2.label || '', esBie, esExtintor, itemFechaFab?.key, itemRetimbre?.key || itemPruebaH?.key)) {
+                    const estF2 = determinarEstadoFecha(eq, item2.key, item2.label || '', esBie, esExtintor, itemFechaFab?.key, itemRetimbre?.key || itemPruebaH?.key);
+                    if (estF2 === 'error') {
                       data.cell.styles.textColor = [200, 0, 0];
+                      data.cell.styles.fontStyle = 'bold';
+                    } else if (estF2 === 'warning') {
+                      data.cell.styles.textColor = [0, 82, 204];
                       data.cell.styles.fontStyle = 'bold';
                     }
                   }
                   if (data.column.index === 5 && item3 && item3.tipoRespuesta === 'fecha') {
-                    if (determinarSiFechaEsInvalida(eq, item3.key, item3.label || '', esBie, esExtintor, itemFechaFab?.key, itemRetimbre?.key || itemPruebaH?.key)) {
+                    const estF3 = determinarEstadoFecha(eq, item3.key, item3.label || '', esBie, esExtintor, itemFechaFab?.key, itemRetimbre?.key || itemPruebaH?.key);
+                    if (estF3 === 'error') {
                       data.cell.styles.textColor = [200, 0, 0];
+                      data.cell.styles.fontStyle = 'bold';
+                    } else if (estF3 === 'warning') {
+                      data.cell.styles.textColor = [0, 82, 204];
                       data.cell.styles.fontStyle = 'bold';
                     }
                   }
@@ -3726,8 +3772,13 @@ export const generarActaExtintoresPDF = async (
                       if (item && item.tipoRespuesta === 'fecha') {
                       const esExtintor = title.toUpperCase().includes('EXTINTOR') || (typeof eq.nombre === 'string' ? eq.nombre : '').toUpperCase().includes('EXTINTOR') || (typeof eq.clase === 'string' ? eq.clase : '').toUpperCase().includes('EXTINTOR');
                       const esBie = title.toUpperCase().includes('BIE') || title.toUpperCase().includes('BOCA') || (typeof eq.nombre === 'string' ? eq.nombre : '').toUpperCase().includes('BIE') || (typeof eq.clase === 'string' ? eq.clase : '').toUpperCase().includes('BIE');
-                      if (determinarSiFechaEsInvalida(eq, item.key, item.label || '', esBie, esExtintor, itemFechaFab?.key, itemRetimbre?.key || itemPruebaH?.key)) {
+                      const estFC = determinarEstadoFecha(eq, item.key, item.label || '', esBie, esExtintor, itemFechaFab?.key, itemRetimbre?.key || itemPruebaH?.key);
+                      if (estFC === 'error') {
                         data.cell.styles.textColor = [200, 0, 0];
+                        data.cell.styles.fontStyle = 'bold';
+                        return;
+                      } else if (estFC === 'warning') {
+                        data.cell.styles.textColor = [0, 82, 204];
                         data.cell.styles.fontStyle = 'bold';
                         return;
                       }
@@ -4956,10 +5007,18 @@ export const generarActaExtintoresPDF = async (
                   }
                 } else if (!esPuertasRF && !esAspiracion) {
                   const esExtintor = title.toUpperCase().includes('EXTINTOR');
+                  let estadoFechaExt: 'error' | 'warning' | null = null;
                   if (data.column.index === 5 && itemFechaFab) {
-                    isDateAnomaly = determinarSiFechaEsInvalida(eq, itemFechaFab.key, itemFechaFab.label || 'Fabricación', false, esExtintor, itemFechaFab.key, itemRetimbre?.key);
+                    estadoFechaExt = determinarEstadoFecha(eq, itemFechaFab.key, itemFechaFab.label || 'Fabricación', false, esExtintor, itemFechaFab.key, itemRetimbre?.key);
                   } else if (data.column.index === 6 && itemRetimbre) {
-                    isDateAnomaly = determinarSiFechaEsInvalida(eq, itemRetimbre.key, itemRetimbre.label || 'Retimbre', false, esExtintor, itemFechaFab?.key, itemRetimbre.key);
+                    estadoFechaExt = determinarEstadoFecha(eq, itemRetimbre.key, itemRetimbre.label || 'Retimbre', false, esExtintor, itemFechaFab?.key, itemRetimbre.key);
+                  }
+                  if (estadoFechaExt === 'error') {
+                    data.cell.styles.textColor = [200, 0, 0];
+                    data.cell.styles.fontStyle = 'bold';
+                  } else if (estadoFechaExt === 'warning') {
+                    data.cell.styles.textColor = [0, 82, 204];
+                    data.cell.styles.fontStyle = 'bold';
                   }
                 }
                 if (isDateAnomaly) {

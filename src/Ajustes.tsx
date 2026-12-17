@@ -158,6 +158,13 @@ export default function Ajustes() {
   const [loaderFile, setLoaderFile] = useState<File | null>(null);
   const [loaderPreview, setLoaderPreview] = useState<string | null>(null);
   const [loaderStatus, setLoaderStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
+  const [loaderEnabled, setLoaderEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('firecheck_loader_enabled') !== 'false';
+    } catch {
+      return true;
+    }
+  });
 
   // Fondo pantalla de acceso (Control Horario / Entrar al Sistema / Login)
   const [loginBgImage, setLoginBgImage] = useState<string>(() => {
@@ -170,6 +177,13 @@ export default function Ajustes() {
   const [loginBgFile, setLoginBgFile] = useState<File | null>(null);
   const [loginBgPreview, setLoginBgPreview] = useState<string | null>(null);
   const [loginBgStatus, setLoginBgStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
+  const [loginBgEnabled, setLoginBgEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('firecheck_login_bg_enabled') !== 'false';
+    } catch {
+      return true;
+    }
+  });
 
   // Fondo animado de entrada al sistema (Loader)
   const [loaderBgImage, setLoaderBgImage] = useState<string>(() => {
@@ -182,6 +196,13 @@ export default function Ajustes() {
   const [loaderBgFile, setLoaderBgFile] = useState<File | null>(null);
   const [loaderBgPreview, setLoaderBgPreview] = useState<string | null>(null);
   const [loaderBgStatus, setLoaderBgStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
+  const [loaderBgEnabled, setLoaderBgEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('firecheck_loader_bg_enabled') !== 'false';
+    } catch {
+      return true;
+    }
+  });
 
   useEffect(() => {
     const unsub = subscribeLoaderConfig((config) => {
@@ -201,9 +222,38 @@ export default function Ajustes() {
         setLoaderBgImage(config.fondoLoaderUrl);
         localStorage.setItem('firecheck_loader_bg', config.fondoLoaderUrl);
       }
+      if (typeof config?.loaderEnabled === 'boolean') {
+        setLoaderEnabled(config.loaderEnabled);
+        localStorage.setItem('firecheck_loader_enabled', String(config.loaderEnabled));
+      }
+      if (typeof config?.fondoLoginEnabled === 'boolean') {
+        setLoginBgEnabled(config.fondoLoginEnabled);
+        localStorage.setItem('firecheck_login_bg_enabled', String(config.fondoLoginEnabled));
+      }
+      if (typeof config?.fondoLoaderEnabled === 'boolean') {
+        setLoaderBgEnabled(config.fondoLoaderEnabled);
+        localStorage.setItem('firecheck_loader_bg_enabled', String(config.fondoLoaderEnabled));
+      }
     });
     return () => unsub();
   }, []);
+
+  const handleToggleInicioActivo = async (tipo: 'logo' | 'login' | 'loader') => {
+    const nextVal = tipo === 'logo' ? !loaderEnabled : tipo === 'login' ? !loginBgEnabled : !loaderBgEnabled;
+    if (tipo === 'logo') {
+      setLoaderEnabled(nextVal);
+      localStorage.setItem('firecheck_loader_enabled', String(nextVal));
+      await saveLoaderConfig({ loaderEnabled: nextVal }).catch(() => {});
+    } else if (tipo === 'login') {
+      setLoginBgEnabled(nextVal);
+      localStorage.setItem('firecheck_login_bg_enabled', String(nextVal));
+      await saveLoaderConfig({ fondoLoginEnabled: nextVal }).catch(() => {});
+    } else {
+      setLoaderBgEnabled(nextVal);
+      localStorage.setItem('firecheck_loader_bg_enabled', String(nextVal));
+      await saveLoaderConfig({ fondoLoaderEnabled: nextVal }).catch(() => {});
+    }
+  };
 
   const handleLoaderFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1130,14 +1180,27 @@ export default function Ajustes() {
             {/* Tarjeta 1: Logotipo animado de carga */}
             <div className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between">
               <div className="w-full flex flex-col items-center text-center">
-                <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
-                  Logotipo animado de carga
-                </p>
-                <p className="text-[11px] text-zinc-500 mb-3">
-                  Vista previa en tiempo real
+                <div className="w-full flex items-center justify-between gap-2 mb-1">
+                  <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider text-left">
+                    Logotipo animado de carga
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleInicioActivo('logo')}
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border transition-colors cursor-pointer shrink-0 ${
+                      loaderEnabled
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+                        : 'bg-zinc-100 text-zinc-500 border-zinc-300 hover:bg-zinc-200'
+                    }`}
+                  >
+                    {loaderEnabled ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+                <p className="text-[11px] text-zinc-500 mb-3 w-full text-left">
+                  {loaderEnabled ? 'Vista previa en tiempo real' : 'Deshabilitado (no se mostrará)'}
                 </p>
 
-                <div className="relative w-28 h-28 mb-3 bg-zinc-950 rounded-full flex items-center justify-center border border-zinc-900 shadow-[inset_0_2px_4px_rgba(0,0,0,0.5),0_10px_25px_-5px_rgba(239,68,68,0.25)] overflow-hidden">
+                <div className={`relative w-28 h-28 mb-3 bg-zinc-950 rounded-full flex items-center justify-center border border-zinc-900 shadow-[inset_0_2px_4px_rgba(0,0,0,0.5),0_10px_25px_-5px_rgba(239,68,68,0.25)] overflow-hidden transition-opacity ${loaderEnabled ? 'opacity-100' : 'opacity-35 grayscale'}`}>
                   <div className="absolute inset-1.5 border-2 border-dashed border-red-500/40 rounded-full animate-spin-slow origin-center"></div>
                   <div className="w-16 h-16 flex items-center justify-center animate-spin-slow origin-center">
                     <img 
@@ -1240,15 +1303,28 @@ export default function Ajustes() {
             {/* Tarjeta 2: Fondo de Pantalla Principal (Control Horario / Entrar al Sistema / Login) */}
             <div className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between">
               <div className="flex flex-col items-center text-center">
-                <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
-                  Fondo pantalla de acceso
-                </p>
-                <p className="text-[11px] text-zinc-500 mb-3">
-                  Control Horario, Entrar al Sistema y Login
+                <div className="w-full flex items-center justify-between gap-2 mb-1">
+                  <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider text-left">
+                    Fondo pantalla de acceso
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleInicioActivo('login')}
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border transition-colors cursor-pointer shrink-0 ${
+                      loginBgEnabled
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+                        : 'bg-zinc-100 text-zinc-500 border-zinc-300 hover:bg-zinc-200'
+                    }`}
+                  >
+                    {loginBgEnabled ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+                <p className="text-[11px] text-zinc-500 mb-3 w-full text-left">
+                  {loginBgEnabled ? 'Control Horario, Entrar al Sistema y Login' : 'Deshabilitado (fondo limpio sin imagen)'}
                 </p>
 
                 <div
-                  className="w-full h-32 mb-3 rounded-xl border border-zinc-200 bg-zinc-200 bg-cover bg-center shadow-inner overflow-hidden flex items-center justify-center relative"
+                  className={`w-full h-32 mb-3 rounded-xl border border-zinc-200 bg-zinc-200 bg-cover bg-center shadow-inner overflow-hidden flex items-center justify-center relative transition-opacity ${loginBgEnabled ? 'opacity-100' : 'opacity-40 grayscale'}`}
                   style={{ backgroundImage: `url('${loginBgPreview || loginBgImage}')` }}
                 >
                   <div className="bg-white/85 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-white/40 shadow-sm">
@@ -1321,14 +1397,27 @@ export default function Ajustes() {
             {/* Tarjeta 3: Fondo Animado al Entrar en el Sistema (Loader) */}
             <div className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between">
               <div className="flex flex-col items-center text-center">
-                <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
-                  Fondo animado al entrar
-                </p>
-                <p className="text-[11px] text-zinc-500 mb-3">
-                  Pantalla de carga animada al iniciar sesión
+                <div className="w-full flex items-center justify-between gap-2 mb-1">
+                  <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider text-left">
+                    Fondo animado al entrar
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleInicioActivo('loader')}
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border transition-colors cursor-pointer shrink-0 ${
+                      loaderBgEnabled
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+                        : 'bg-zinc-100 text-zinc-500 border-zinc-300 hover:bg-zinc-200'
+                    }`}
+                  >
+                    {loaderBgEnabled ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+                <p className="text-[11px] text-zinc-500 mb-3 w-full text-left">
+                  {loaderBgEnabled ? 'Pantalla de carga al iniciar sesión' : 'Deshabilitado (solo degradado azul)'}
                 </p>
 
-                <div className="relative w-full h-32 mb-3 rounded-xl border border-zinc-900 bg-black overflow-hidden shadow-inner flex items-center justify-center">
+                <div className={`relative w-full h-32 mb-3 rounded-xl border border-zinc-900 bg-black overflow-hidden shadow-inner flex items-center justify-center transition-opacity ${loaderBgEnabled ? 'opacity-100' : 'opacity-35 grayscale'}`}>
                   <div
                     className="absolute inset-0 bg-cover bg-center mix-blend-screen animate-smoke-1"
                     style={{ backgroundImage: `url('${loaderBgPreview || loaderBgImage}')` }}

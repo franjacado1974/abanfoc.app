@@ -246,7 +246,8 @@ export default function SistemaExtintores({
                                                                    (() => {
                                                                        const esFechaRevision = (item.label || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes('revision');
                                                                         const fechaVal = typeof val === 'string' && val ? (esFechaRevision ? val.substring(0, 10) : val.substring(0, 7)) : '';
-                                                                       const isErrorDate = (caducado || necesitaRetimbre || seAproxima) && (item.key === fabItemKey || item.key === retItemKey);
+                                                                       const isErrorDate = (caducado || necesitaRetimbre) && (item.key === fabItemKey || item.key === retItemKey);
+                                                                       const isWarningDate = !isErrorDate && seAproxima && (item.key === fabItemKey || item.key === retItemKey);
                                                                        return (
                                                                            <input
                                                                                type={esFechaRevision ? "date" : "month"}
@@ -255,6 +256,8 @@ export default function SistemaExtintores({
                                                                                className={`w-full px-2 py-1.5 border rounded-lg text-xs outline-none focus:ring-2 transition-colors ${
                                                                                    isErrorDate
                                                                                    ? 'bg-red-50 border-red-400 text-red-700 focus:border-red-500 focus:ring-red-500/20'
+                                                                                   : isWarningDate
+                                                                                   ? 'bg-blue-50 border-blue-400 text-blue-700 font-bold focus:border-blue-500 focus:ring-blue-500/20'
                                                                                    : 'bg-white border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/20'
                                                                                }`}
                                                                            />
@@ -420,7 +423,8 @@ export default function SistemaExtintores({
                                                                                 } else if (tipo === 'fecha') {
                                                                                  const lblLower = (item.label || '').toLowerCase();
                                                                                  const isFechaRevision = lblLower.includes('fecha de revisi');
-                                                                                 const isErrorDate = (caducado || necesitaRetimbre || seAproxima) && (item.key === fabItemKey || item.key === retItemKey);
+                                                                                 const isErrorDate = (caducado || necesitaRetimbre) && (item.key === fabItemKey || item.key === retItemKey);
+                                                                                 const isWarningDate = !isErrorDate && seAproxima && (item.key === fabItemKey || item.key === retItemKey);
 
                                                                                  if (isFechaRevision) {
                                                                                      const fechaValFull = typeof val === 'string' ? val : '';
@@ -450,6 +454,8 @@ export default function SistemaExtintores({
                                                                                              className={`w-full px-2 py-1.5 border rounded-lg text-xs outline-none focus:ring-2 transition-colors ${
                                                                                                  isErrorDate
                                                                                                  ? 'bg-red-50 border-red-400 text-red-700 focus:border-red-500 focus:ring-red-500/20'
+                                                                                                 : isWarningDate
+                                                                                                 ? 'bg-blue-50 border-blue-400 text-blue-700 font-bold focus:border-blue-500 focus:ring-blue-500/20'
                                                                                                  : `bg-white border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/20 ${fechaVal ? 'font-bold' : ''}`
                                                                                              }`}
                                                                                          />

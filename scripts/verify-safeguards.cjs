@@ -59,7 +59,7 @@ if (!fs.existsSync(revChecklistPath)) {
   }
 
   // f. Aviso de proximidad obligatorio en observaciones de extintores (AGENTS.md REGLA 7)
-  if (!content.includes('TEXTO_AVISO_PROXIMIDAD_EXTINTOR') || !content.includes('evaluarObservacionesPorFecha') || !content.includes('Se informa de fecha próxima a operación obligatoria')) {
+  if (!content.includes('TEXTO_AVISO_PROXIMIDAD_EXTINTOR') || !content.includes('evaluarObservacionesPorFecha') || !content.includes('Se informa que se acerca la fecha de retimbrado o sustitución de este equipo en los próximos 3 meses.')) {
     errors.push('CRÍTICO: RevisionChecklist.tsx carece del aviso de proximidad reglamentario obligatorio en observaciones de extintores (AGENTS.md REGLA 7).');
   }
   if (!content.includes('parseFechaUniversal') || !content.includes('extraerFechasEquipo')) {
@@ -3267,6 +3267,42 @@ if (fs.existsSync(pdfGenPath)) {
     ) {
       errors.push('CRÍTICO: DashboardTecnico.tsx debe mantener iconos circulares uniformes w-20/w-24 centrados y las descripciones actualizadas (REGLA 162).');
     }
+  }
+
+  // REGLA 163: Aviso proximidad azul, partes abiertos para todos los técnicos, botón Atrás login, Loader 3s y ON/OFF inicio
+  const sisExtPath163 = path.join(__dirname, '..', 'src', 'components', 'RevisionSistemas', 'SistemaExtintores.tsx');
+  if (fs.existsSync(sisExtPath163)) {
+    const se163 = fs.readFileSync(sisExtPath163, 'utf8');
+    if (!se163.includes('isWarningDate') || !se163.includes('bg-blue-50 border-blue-400 text-blue-700')) {
+      errors.push('CRÍTICO: SistemaExtintores.tsx debe resaltar en azul (isWarningDate) la proximidad de retimbrado/caducidad y reservar rojo para caducados (REGLA 163).');
+    }
+  }
+  if (fs.existsSync(pdfGenPath)) {
+    const pdf163 = fs.readFileSync(pdfGenPath, 'utf8');
+    if (!pdf163.includes('determinarEstadoFecha') || !pdf163.includes("data.cell.styles.textColor = [0, 82, 204]") || !pdf163.includes("? 'Observaciones: '")) {
+      errors.push('CRÍTICO: pdfGenerator.ts debe diferenciar warning azul [0, 82, 204] de error rojo [200, 0, 0] e imprimir siempre Observaciones: (REGLA 163).');
+    }
+  }
+  if (fs.existsSync(ptTecPath152)) {
+    const ptTec163 = fs.readFileSync(ptTecPath152, 'utf8');
+    if (ptTec163.includes('p.tecnicoId === tecnicoLogueado.id')) {
+      errors.push('CRÍTICO: PartesTecnico.tsx no debe filtrar los partes por tecnicoLogueado para que cualquier técnico vea todos los partes activos (REGLA 163).');
+    }
+  }
+  if (fs.existsSync(loaderPath161)) {
+    const ld163 = fs.readFileSync(loaderPath161, 'utf8');
+    if (!ld163.includes('Cargando información y entorno de Salamandra') || !ld163.includes('duration = 3000') || !ld163.includes('loaderEnabled')) {
+      errors.push('CRÍTICO: Loader.tsx debe mantener barra segmentada de 3s (0-100%), texto oficial y soporte loaderEnabled/loaderBgEnabled (REGLA 163).');
+    }
+  }
+  if (fs.existsSync(ajustesPath161)) {
+    const aj163 = fs.readFileSync(ajustesPath161, 'utf8');
+    if (!aj163.includes('handleToggleInicioActivo') || !aj163.includes('loaderEnabled') || !aj163.includes('loginBgEnabled') || !aj163.includes('loaderBgEnabled')) {
+      errors.push('CRÍTICO: Ajustes.tsx debe mantener los interruptores ON/OFF en las 3 tarjetas de Cambio de imagen inicio (REGLA 163).');
+    }
+  }
+  if (!app154.includes('bgLoginEnabled') || !app154.includes('Atrás')) {
+    errors.push('CRÍTICO: App.tsx debe mantener bgLoginEnabled y el botón circular azul Atrás en login/horario (REGLA 163).');
   }
 
 // Resultado de la verificación

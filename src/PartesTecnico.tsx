@@ -630,10 +630,9 @@ export default function PartesTecnico({ loggedUser, onBack }: PartesTecnicoProps
     t.nombre?.toLowerCase() === loggedUser?.nombre?.toLowerCase()
   );
 
-  // Filtrar partes asignados a este técnico (excluir Cerrado y Finalizado)
+  // Mostrar todos los partes activos (sin filtrar por técnico asignado, excluyendo Cerrado)
   const partesDelTecnico = partes.filter(p =>
-    p.estado !== 'Cerrado' &&
-    (tecnicoLogueado ? (p.tecnicoId === tecnicoLogueado.id || p.tecnicoId === tecnicoLogueado._docId) : true)
+    p.estado !== 'Cerrado'
   ).sort((a, b) => {
     const fa = a.fechaProgramada || a.fechaCreacion || '';
     const fb = b.fechaProgramada || b.fechaCreacion || '';
