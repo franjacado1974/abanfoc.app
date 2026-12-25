@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Building2, Users, ShieldCheck, FireExtinguisher, Plus, Trash2, ArrowLeft, Image as ImageIcon, X, Loader, Edit, Percent, ClipboardList, ChevronDown, ChevronUp, Sparkles, Upload, RotateCw, RotateCcw, FileCheck
+  Building2, Users, ShieldCheck, FireExtinguisher, Plus, Trash2, ArrowLeft, Image as ImageIcon, X, Loader, Edit, Percent, ClipboardList, ChevronDown, ChevronUp, Sparkles, Upload, RotateCw, RotateCcw, FileCheck, PenTool
 } from 'lucide-react';
-import { addUserToFirestore, subscribeSistemasCategorias, addSistemaCategoria, deleteSistemaCategoria, updateSistemaCategoria, uploadFile, subscribeImpuestos, saveImpuestoConfig, subscribeTecnicos, saveTecnico, deleteTecnico, subscribeLoaderConfig, saveLoaderConfig } from './firebase';
+import { addUserToFirestore, subscribeSistemasCategorias, addSistemaCategoria, deleteSistemaCategoria, updateSistemaCategoria, uploadFile, subscribeImpuestos, saveImpuestoConfig, subscribeTecnicos, saveTecnico, deleteTecnico, subscribeLoaderConfig, saveLoaderConfig, subscribeFirmasConfig, addFirmaConfig, deleteFirmaConfig, type FirmaConfig } from './firebase';
 import FormBuilderPlantillas from './FormBuilderPlantillas';
 import ReinicioContadores from './ReinicioContadores';
 import ConfirmationModal from './ConfirmationModal';
@@ -38,7 +38,7 @@ interface SistemaItem {
 
 export default function Ajustes() {
   const navigate = useNavigate();
-  const [view, setView] = useState<'menu' | 'tecnicos' | 'usuarios' | 'sistemas' | 'impuestos' | 'plantillas' | 'otras_plantillas' | 'loader_image' | 'contadores'>('menu');
+  const [view, setView] = useState<'menu' | 'tecnicos' | 'usuarios' | 'sistemas' | 'impuestos' | 'plantillas' | 'otras_plantillas' | 'loader_image' | 'contadores' | 'firmas'>('menu');
 
   const [tecnicos, setTecnicos] = useState<{ id: string; nombre: string; apellidos: string; habilitacion?: string; _docId?: string }[]>(() => {
     try {
@@ -158,6 +158,72 @@ export default function Ajustes() {
   const [loaderFile, setLoaderFile] = useState<File | null>(null);
   const [loaderPreview, setLoaderPreview] = useState<string | null>(null);
   const [loaderStatus, setLoaderStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
+
+  // ─── GESTION DE FIRMAS ──────────────────────────────────────────────────
+  const [firmasConfig, setFirmasConfig] = useState<FirmaConfig[]>(() => {
+    try {
+      const stored = localStorage.getItem('firecheck_db_firmas');
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [firmaUsuario, setFirmaUsuario] = useState('');
+  const [firmaFile, setFirmaFile] = useState<File | null>(null);
+  const [firmaPreview, setFirmaPreview] = useState<string | null>(null);
+  const [firmaStatus, setFirmaStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
+
+  useEffect(() => {
+    const unsub = subscribeFirmasConfig((list) => {
+      setFirmasConfig(list);
+      try {
+        localStorage.setItem('firecheck_db_firmas', JSON.stringify(list));
+      } catch { /* ignore */ }
+    });
+    return () => unsub();
+  }, []);
+
+  const handleFirmaFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFirmaFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setFirmaPreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveFirma = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firmaUsuario.trim() || !firmaFile) return;
+    setFirmaStatus('saving');
+    try {
+      const url = await uploadFile(firmaFile, `firmas/${Date.now()}_${firmaFile.name}`);
+      await addFirmaConfig({
+        usuario: firmaUsuario.trim(),
+        firmaUrl: url,
+        createdAt: new Date().toISOString()
+      });
+      setFirmaUsuario('');
+      setFirmaFile(null);
+      setFirmaPreview(null);
+      setFirmaStatus('success');
+      setTimeout(() => setFirmaStatus('idle'), 2500);
+    } catch (err) {
+      console.error('Error al guardar firma:', err);
+      setFirmaStatus('error');
+      setTimeout(() => setFirmaStatus('idle'), 3000);
+    }
+  };
+
+  const handleDeleteFirma = async (firma: FirmaConfig) => {
+    try {
+      await deleteFirmaConfig(firma._docId || firma.id);
+    } catch (err) {
+      console.error('Error al eliminar firma:', err);
+    }
+  };
   const [loaderEnabled, setLoaderEnabled] = useState<boolean>(() => {
     try {
       return localStorage.getItem('firecheck_loader_enabled') !== 'false';
@@ -687,7 +753,7 @@ export default function Ajustes() {
           </button>
         )}
         <h1 className="text-2xl font-black text-zinc-950 tracking-tight">
-          {view === 'menu' ? 'Configuración de Salamandra' : view === 'tecnicos' ? 'Gestión de Técnicos' : view === 'usuarios' ? 'Gestión de Usuarios' : view === 'sistemas' ? 'Gestión de Sistemas' : view === 'plantillas' ? 'Plantillas de sistemas' : view === 'otras_plantillas' ? 'Otras plantillas' : view === 'loader_image' ? 'Cambio de imagen inicio' : view === 'contadores' ? 'Reinicio de Contadores' : 'Tipos de Impuestos'}
+          {view === 'menu' ? 'Configuración de Salamandra' : view === 'tecnicos' ? 'Gestión de Técnicos' : view === 'usuarios' ? 'Gestión de Usuarios' : view === 'sistemas' ? 'Gestión de Sistemas' : view === 'plantillas' ? 'Plantillas de sistemas' : view === 'otras_plantillas' ? 'Otras plantillas' : view === 'loader_image' ? 'Cambio de imagen inicio' : view === 'contadores' ? 'Reinicio de Contadores' : view === 'firmas' ? 'Configuración de firmas' : 'Tipos de Impuestos'}
         </h1>
         <p className="text-xs font-semibold text-zinc-500 mt-1">
           {view === 'menu' 
@@ -706,6 +772,8 @@ export default function Ajustes() {
             ? 'Personaliza la imagen o logo que gira durante la pantalla de carga inicial.'
             : view === 'contadores'
             ? 'Configura fechas de corte, prefijos y numeración anual para facturas, albaranes, pedidos, certificados y otros documentos.'
+            : view === 'firmas'
+            ? 'Asocia imágenes de firma a usuarios para reutilizarlas en certificados y documentos.'
             : 'Gestión de los tipos de IVA e impuestos vigentes.'}
         </p>
       </div>
@@ -827,6 +895,19 @@ export default function Ajustes() {
               <div>
                 <p className="font-extrabold text-zinc-900 text-base">Reinicio de contadores</p>
                 <p className="text-xs text-zinc-500 mt-1.5 max-w-[200px] leading-relaxed">Reiniciar numeración de facturas, albaranes, pedidos y certificados.</p>
+              </div>
+            </button>
+
+            <button
+              onClick={() => setView('firmas')}
+              className="w-full flex flex-col items-center justify-center text-center p-6 min-h-[220px] rounded-3xl border border-zinc-200 bg-white hover:border-sky-250 hover:bg-sky-50/30 transition-all group cursor-pointer shadow-sm hover:shadow-md active:scale-95"
+            >
+              <div className="w-16 h-16 bg-sky-100 text-sky-600 rounded-2xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform shadow-sm">
+                <PenTool className="w-7 h-7" />
+              </div>
+              <div>
+                <p className="font-extrabold text-zinc-900 text-base">Configuración de firmas</p>
+                <p className="text-xs text-zinc-500 mt-1.5 max-w-[200px] leading-relaxed">Guardar imágenes de firma asociadas a usuarios para certificados.</p>
               </div>
             </button>
           </div>
@@ -1497,6 +1578,90 @@ export default function Ajustes() {
 
         {view === 'contadores' && (
           <ReinicioContadores onBack={() => setView('menu')} />
+        )}
+
+        {view === 'firmas' && (
+          <section className="space-y-6">
+            <form onSubmit={handleSaveFirma} className="bg-white rounded-3xl border border-zinc-200 p-5 space-y-4">
+              <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Nueva Firma de Usuario</p>
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 mb-1.5">Nombre de usuario *</label>
+                <input
+                  type="text"
+                  value={firmaUsuario}
+                  onChange={(e) => setFirmaUsuario(e.target.value)}
+                  placeholder="Ej: David"
+                  className="w-full px-3.5 py-2.5 text-sm bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 mb-1.5">Imagen de la firma *</label>
+                <label className="flex flex-col items-center justify-center w-full p-5 border-2 border-dashed border-zinc-200 rounded-2xl bg-zinc-50/50 hover:bg-sky-50/30 hover:border-sky-300 transition-colors cursor-pointer">
+                  {firmaPreview ? (
+                    <img src={firmaPreview} alt="Vista previa firma" className="max-h-28 object-contain rounded-lg" />
+                  ) : (
+                    <div className="flex flex-col items-center text-zinc-400">
+                      <Upload className="w-6 h-6 mb-1.5" />
+                      <span className="text-xs font-semibold">Haz clic para seleccionar imagen (PNG, JPG)</span>
+                    </div>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleFirmaFileChange}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <div>
+                  {firmaStatus === 'success' && <span className="text-xs font-bold text-emerald-600">Firma guardada correctamente.</span>}
+                  {firmaStatus === 'error' && <span className="text-xs font-bold text-red-600">Error al guardar la firma.</span>}
+                </div>
+                <button
+                  type="submit"
+                  disabled={firmaStatus === 'saving' || !firmaUsuario.trim() || !firmaFile}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer"
+                >
+                  {firmaStatus === 'saving' ? <Loader className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                  Guardar firma
+                </button>
+              </div>
+            </form>
+
+            <div className="bg-white rounded-3xl border border-zinc-200 p-5 space-y-3">
+              <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider">Firmas guardadas ({firmasConfig.length})</p>
+              {firmasConfig.length === 0 ? (
+                <p className="text-xs text-zinc-500 py-4 text-center">No hay firmas registradas todavía.</p>
+              ) : (
+                <div className="divide-y divide-zinc-100">
+                  {firmasConfig.map((f) => (
+                    <div key={f.id} className="py-3 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-4 min-w-0">
+                        <div className="w-28 h-14 rounded-xl border border-zinc-200 bg-zinc-50 flex items-center justify-center p-1.5 shrink-0">
+                          <img src={f.firmaUrl} alt={`Firma de ${f.usuario}`} className="max-h-full max-w-full object-contain" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-zinc-900 truncate">{f.usuario}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteFirma(f)}
+                        className="p-2 text-zinc-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
+                        title="Eliminar firma"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
         )}
 
       </div>

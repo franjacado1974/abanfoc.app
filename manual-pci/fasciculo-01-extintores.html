@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Formación de Sistemas Contra Incendios — Guía Visual · Índice y Fascículo 01</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      color: #1d2228;
+      background: #ffffff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .page {
+      width: 210mm;
+      height: 297mm;
+      padding: 13mm 14mm 12mm 14mm;
+      position: relative;
+      overflow: hidden;
+      page-break-after: always;
+      break-after: page;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #ffffff;
+    }
+
+    .page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+
+    /* ==================== PÁGINA 1: PORTADA ==================== */
+    .cover-page {
+      padding: 0;
+      background: #0f172a;
+    }
+
+    .cover-img-wrap {
+      width: 100%;
+      height: 277mm;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .cover-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      display: block;
+    }
+
+    .cover-bottom-bar {
+      height: 20mm;
+      background: #13294b;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16mm;
+      border-top: 4px solid #f15a24;
+    }
+
+    .cover-bottom-bar .left {
+      font-size: 10.5pt;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+    }
+
+    .cover-bottom-bar .right {
+      background: #f15a24;
+      color: #ffffff;
+      font-size: 8.5pt;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+
+    /* ==================== CABECERA GUÍA VISUAL ==================== */
+    .gv-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding-right: 22px;
+      margin-bottom: 8px;
+    }
+
+    .gv-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #f15a24;
+      color: #ffffff;
+      font-size: 17pt;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 3px 8px rgba(241, 90, 36, 0.28);
+    }
+
+    .gv-title-block {
+      flex: 1;
+    }
+
+    .gv-pill {
+      display: inline-block;
+      border: 1.5px solid #f15a24;
+      color: #f15a24;
+      font-size: 7.2pt;
+      font-weight: 800;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+
+    .gv-headline {
+      font-size: 16.5pt;
+      font-weight: 900;
+      color: #13294b;
+      text-transform: uppercase;
+      line-height: 1.08;
+      letter-spacing: -0.3px;
+    }
+
+    .gv-deck {
+      font-size: 9pt;
+      color: #475569;
+      margin-top: 3px;
+      line-height: 1.3;
+    }
+
+    /* Pestaña vertical derecha */
+    .gv-side-tab {
+      position: absolute;
+      top: 16mm;
+      right: 0;
+      background: #1d2228;
+      color: #ffffff;
+      font-size: 7.2pt;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 10px 5px;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      border-radius: 6px 0 0 6px;
+    }
+
+    /* ==================== ÍNDICE GENERAL ==================== */
+    .index-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+      margin: 4px 0;
+    }
+
+    .index-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5.5px 8px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: #f4f5f6;
+    }
+
+    .index-card.active {
+      background: #fff7ed;
+      border: 1.5px solid #f15a24;
+    }
+
+    .index-num {
+      width: 23px;
+      height: 23px;
+      border-radius: 6px;
+      background: #13294b;
+      color: #ffffff;
+      font-size: 8pt;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .index-card.active .index-num {
+      background: #f15a24;
+    }
+
+    .index-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .index-name {
+      font-size: 8.2pt;
+      font-weight: 800;
+      color: #13294b;
+      line-height: 1.15;
+    }
+
+    .index-desc {
+      font-size: 7pt;
+      color: #64748b;
+      line-height: 1.15;
+      margin-top: 1px;
+    }
+
+    .index-status {
+      font-size: 6.5pt;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+
+    .status-included {
+      background: #f15a24;
+      color: #ffffff;
+    }
+
+    .status-next {
+      background: #e2e8f0;
+      color: #475569;
+    }
+
+    /* ==================== ZONA CENTRAL VISUAL ==================== */
+    .gv-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+      margin: 4px 0;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.02fr 1fr;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .img-frame {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 6px;
+      background: #ffffff;
+      text-align: center;
+    }
+
+    .img-frame img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 8px;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .parts-list {
+      list-style: none;
+    }
+
+    .parts-list li {
+      padding: 5px 8px;
+      margin-bottom: 4.5px;
+      background: #f4f5f6;
+      border-left: 3px solid #f15a24;
+      border-radius: 0 6px 6px 0;
+      font-size: 8.2pt;
+      line-height: 1.32;
+    }
+
+    .parts-list li strong {
+      color: #13294b;
+    }
+
+    /* ==================== 4 TARJETAS INFERIORES ==================== */
+    .cards-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .summary-card {
+      background: #f4f5f6;
+      border-radius: 8px;
+      padding: 7px 8px 8px 8px;
+      border-top: 4px solid #f15a24;
+    }
+
+    .summary-card.coral { border-top-color: #f6a08c; }
+    .summary-card.mint  { border-top-color: #5ec2a6; }
+    .summary-card.amber { border-top-color: #f5b942; }
+    .summary-card.navy  { border-top-color: #13294b; }
+    .summary-card.red   { border-top-color: #dc2626; }
+
+    .summary-card h4 {
+      font-size: 7.8pt;
+      font-weight: 900;
+      color: #13294b;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+      line-height: 1.15;
+    }
+
+    .summary-card p {
+      font-size: 7.6pt;
+      color: #334155;
+      line-height: 1.3;
+    }
+
+    /* ==================== TABLA COMPACTA ==================== */
+    table.gv-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.2pt;
+    }
+
+    table.gv-table th {
+      background: #13294b;
+      color: #ffffff;
+      text-align: left;
+      padding: 5.5px 8px;
+      font-size: 7.6pt;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    table.gv-table td {
+      padding: 5.5px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: top;
+      line-height: 1.32;
+    }
+
+    table.gv-table tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    /* ==================== CHECKLIST DE OBRA ==================== */
+    .check-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .check-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 8px 10px;
+      background: #f4f5f6;
+    }
+
+    .check-box h4 {
+      font-size: 8.8pt;
+      font-weight: 900;
+      color: #13294b;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+      padding-bottom: 3px;
+      border-bottom: 2px solid #f15a24;
+    }
+
+    .check-box ul {
+      padding-left: 14px;
+      font-size: 8.1pt;
+      line-height: 1.34;
+    }
+
+    .check-box li {
+      margin-bottom: 3px;
+    }
+
+    .callout-box {
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 8.1pt;
+      line-height: 1.32;
+    }
+
+    .callout-warn {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-left: 4px solid #dc2626;
+      color: #7f1d1d;
+    }
+
+    /* ==================== BARRA INFERIOR OSCURA (TRUCO / RECUERDA) ==================== */
+    .gv-footer-bar {
+      background: #1d2228;
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .gv-flame {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .gv-kw {
+      color: #f15a24;
+      font-size: 8.5pt;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      flex-shrink: 0;
+      padding-right: 10px;
+      border-right: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .gv-takeaway {
+      font-size: 8.2pt;
+      color: #f1f5f9;
+      line-height: 1.28;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== PÁGINA 1: PORTADA ==================== -->
+  <div class="page cover-page">
+    <div class="cover-img-wrap">
+      <img src="img/portada.jpg" alt="Portada Formación de Sistemas Contra Incendios" />
+    </div>
+    <div class="cover-bottom-bar">
+      <div class="left">Guía Visual por Fascículos · Revisión y Mantenimiento</div>
+      <div class="right">Fase 1 · Índice + Extintores</div>
+    </div>
+  </div>
+
+  <!-- ==================== PÁGINA 2: ÍNDICE GENERAL ==================== -->
+  <div class="page">
+    <div class="gv-side-tab">Índice General · 24 Sistemas</div>
+
+    <div class="gv-header">
+      <div class="gv-circle">00</div>
+      <div class="gv-title-block">
+        <div class="gv-pill">Índice General</div>
+        <div class="gv-headline">Colección Completa de Sistemas Contra Incendios</div>
+        <div class="gv-deck">Mapa de los 24 fascículos formativos basados en el RIPCI (RD 513/2017) y normas UNE aplicables.</div>
+      </div>
+    </div>
+
+    <div class="gv-main">
+      <div class="index-grid">
+        <div class="index-card active">
+          <div class="index-num">01</div>
+          <div class="index-info">
+            <div class="index-name">Extintores Portátiles y Móviles</div>
+            <div class="index-desc">Anatomía, tipos, RIPCI, retimbre 5 años y caducidad 20 años</div>
+          </div>
+          <span class="index-status status-included">Incluido</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">02</div>
+          <div class="index-info">
+            <div class="index-name">Bocas de Incendio Equipadas (BIE)</div>
+            <div class="index-desc">BIE 25/45 mm, presión, prueba hidráulica 5 años y manguera</div>
+          </div>
+          <span class="index-status status-next">Fase 2</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">03</div>
+          <div class="index-info">
+            <div class="index-name">Hidrantes Exteriores</div>
+            <div class="index-desc">Columna seca/húmeda y arqueta, caudal y estanqueidad</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">04</div>
+          <div class="index-info">
+            <div class="index-name">Casetas y Dotación</div>
+            <div class="index-desc">Lanzas, bifurcaciones, llaves de racor y mangueras auxiliares</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">05</div>
+          <div class="index-info">
+            <div class="index-name">Detección y Alarma Automática</div>
+            <div class="index-desc">Centrales, detectores ópticos/térmicos, pulsadores y sirenas</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">06</div>
+          <div class="index-info">
+            <div class="index-name">Detección por Aspiración (ASD)</div>
+            <div class="index-desc">Tuberías de muestreo, filtros, flujo de aire y sensibilidad</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">07</div>
+          <div class="index-info">
+            <div class="index-name">Detección de Monóxido (CO)</div>
+            <div class="index-desc">Garajes, calibración con gas patrón y vida útil de células</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">08</div>
+          <div class="index-info">
+            <div class="index-name">Rociadores Automáticos (Sprinklers)</div>
+            <div class="index-desc">Puestos de control, válvulas de alarma, rociadores y pruebas</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">09</div>
+          <div class="index-info">
+            <div class="index-name">Abastecimiento y Sala de Bombas</div>
+            <div class="index-desc">Aljibes, nivel de agua, colectores y válvulas seccionadoras</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">10</div>
+          <div class="index-info">
+            <div class="index-name">Bomba Eléctrica Principal</div>
+            <div class="index-desc">Cuadro eléctrico, arranque automático y curva de presión</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">11</div>
+          <div class="index-info">
+            <div class="index-name">Bomba Diésel Principal</div>
+            <div class="index-desc">Baterías, combustible, precalentamiento y prueba semanal/anual</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">12</div>
+          <div class="index-info">
+            <div class="index-name">Bomba Jockey (Auxiliar)</div>
+            <div class="index-desc">Mantenimiento de presión en red y presostatos de arranque</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">13</div>
+          <div class="index-info">
+            <div class="index-name">Alumbrado de Emergencia</div>
+            <div class="index-desc">Autonomía 1 h, flujo luminoso y señalización de evacuación</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">14</div>
+          <div class="index-info">
+            <div class="index-name">Puertas Cortafuego (RF / EI2)</div>
+            <div class="index-desc">Cierrapuertas, selector de cierre, juntas intumescentes y retenedores</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">15</div>
+          <div class="index-info">
+            <div class="index-name">Extinción Automática por Gas</div>
+            <div class="index-desc">Bancadas de cilindros, pesaje, disparos y estanqueidad de sala</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">16</div>
+          <div class="index-info">
+            <div class="index-name">Extinción en Campanas de Cocina</div>
+            <div class="index-desc">Detección térmica, agente Clase F, boquillas y corte de gas</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">17</div>
+          <div class="index-info">
+            <div class="index-name">Extinción por Agua / Espuma</div>
+            <div class="index-desc">Dosificadores, tanques de espumógeno y válvulas de diluvio</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">18</div>
+          <div class="index-info">
+            <div class="index-name">Extinción Manual por Agua</div>
+            <div class="index-desc">Columna seca, tomas siamesas en fachada y bocas de salida</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">19</div>
+          <div class="index-info">
+            <div class="index-name">Cañón / Monitor de Espuma</div>
+            <div class="index-desc">Giros, boquillas de gran caudal y proporción de mezcla</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">20</div>
+          <div class="index-info">
+            <div class="index-name">Arqueta y Acometida General</div>
+            <div class="index-desc">Válvulas de corte general, antirretorno y presión de red</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">21</div>
+          <div class="index-info">
+            <div class="index-name">Exutorios y Control de Humos</div>
+            <div class="index-desc">Apertura neumática/eléctrica, botellines CO2 y cortinas de humo</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">22</div>
+          <div class="index-info">
+            <div class="index-name">Sobrepresión / Presurización</div>
+            <div class="index-desc">Ventiladores en escaleras protegidas y diferencial de presión</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">23</div>
+          <div class="index-info">
+            <div class="index-name">Fuente de Alimentación Auxiliar</div>
+            <div class="index-desc">SAI, grupos electrógenos y baterías de respaldo PCI</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+        <div class="index-card">
+          <div class="index-num">24</div>
+          <div class="index-info">
+            <div class="index-name">Señalización Fotoluminiscente</div>
+            <div class="index-desc">Clase A/B según UNE 23035, ubicación y visibilidad</div>
+          </div>
+          <span class="index-status status-next">Próximo</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="gv-footer-bar">
+      <svg class="gv-flame" viewBox="0 0 24 24" fill="#f15a24"><path d="M12 2C9.5 6 7 8.5 7 12.5A5 5 0 0 0 17 12.5c0-2.5-1.5-4.5-2.5-6 0 2-1 3-2 3 0-2.5-.5-5-.5-7.5z"/></svg>
+      <div class="gv-kw">Recuerda</div>
+      <div class="gv-takeaway">Cada fascículo está pensado como ficha visual rápida para estudiar antes de salir a obra y consultar ante cualquier duda en el parte.</div>
+    </div>
+  </div>
+
+  <!-- ==================== PÁGINA 3: FASCÍCULO 01 — ANATOMÍA Y NORMATIVA ==================== -->
+  <div class="page">
+    <div class="gv-side-tab">Fascículo 01 · Extintores</div>
+
+    <div class="gv-header">
+      <div class="gv-circle">01</div>
+      <div class="gv-title-block">
+        <div class="gv-pill">Anatomía Interna y Normativa</div>
+        <div class="gv-headline">Cómo es un extintor por dentro y qué ley cumple</div>
+        <div class="gv-deck">Componentes clave de un equipo de presión incorporada y marco legal obligatorio en España.</div>
+      </div>
+    </div>
+
+    <div class="gv-main">
+      <div class="two-col">
+        <div class="img-frame">
+          <img src="img/extintor-interior.jpg" alt="Diagrama interior de un extintor de polvo ABC" style="max-height: 128mm;" />
+        </div>
+
+        <ul class="parts-list">
+          <li><strong>1. Palanca y válvula:</strong> Disparo superior. Al apretarla abre el paso del agente hacia la manguera.</li>
+          <li><strong>2. Pasador y precinto:</strong> Seguridad anti-disparo. Si falta el precinto, revisar y pesar el equipo.</li>
+          <li><strong>3. Manómetro:</strong> Indica la presión del gas impulsor (N₂). Aguja siempre en <strong>zona verde</strong> (el CO₂ no lleva manómetro).</li>
+          <li><strong>4. Gas impulsor (N₂):</strong> Nitrógeno seco a ~14–15 bar que empuja al agente extintor hacia fuera.</li>
+          <li><strong>5. Tubo sonda:</strong> Llega hasta el fondo de la botella para vaciar todo el agente sin residuos.</li>
+          <li><strong>6. Agente extintor:</strong> Polvo ABC, agua aditivada o espuma AFFF almacenado en el recipiente.</li>
+          <li><strong>7. Recipiente / Botella:</strong> Acero o aluminio sometido a presión; lleva troquelada fabricación y retimbres.</li>
+          <li><strong>8. Manguera y boquilla:</strong> Obligatoria en equipos &ge; 3 kg. En CO₂ termina en <strong>trompa difusora</strong> rígida.</li>
+        </ul>
+      </div>
+
+      <div class="cards-row">
+        <div class="summary-card coral">
+          <h4>RIPCI · RD 513/2017</h4>
+          <p>Fija las revisiones trimestrales, anuales y quinquenales (Anexo II) y quién puede realizarlas.</p>
+        </div>
+        <div class="summary-card mint">
+          <h4>Norma UNE 23120</h4>
+          <p>Detalla cómo mantener, recargar, rechazar extintores y fija su vida útil máxima en <strong>20 años</strong>.</p>
+        </div>
+        <div class="summary-card amber">
+          <h4>UNE-EN 3 (7 a 10)</h4>
+          <p>Regula fabricación, color rojo RAL 3000, eficacia (ej. 21A-113B) y marcado CE / marca N.</p>
+        </div>
+        <div class="summary-card navy">
+          <h4>Emplazamiento</h4>
+          <p>Parte superior a <strong>&le; 1,70 m</strong> del suelo, recorrido máximo &le; 15 m y señal fotoluminiscente.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="gv-footer-bar">
+      <svg class="gv-flame" viewBox="0 0 24 24" fill="#f15a24"><path d="M12 2C9.5 6 7 8.5 7 12.5A5 5 0 0 0 17 12.5c0-2.5-1.5-4.5-2.5-6 0 2-1 3-2 3 0-2.5-.5-5-.5-7.5z"/></svg>
+      <div class="gv-kw">Truco</div>
+      <div class="gv-takeaway">El CO₂ no lleva manómetro porque el gas está licuado a ~55 bar: la única forma de saber si tiene carga es pesarlo y compararlo con su tara.</div>
+    </div>
+  </div>
+
+  <!-- ==================== PÁGINA 4: FASCÍCULO 01 — TIPOS Y CLASES DE FUEGO ==================== -->
+  <div class="page">
+    <div class="gv-side-tab">Fascículo 01 · Extintores</div>
+
+    <div class="gv-header">
+      <div class="gv-circle">02</div>
+      <div class="gv-title-block">
+        <div class="gv-pill">Comparación</div>
+        <div class="gv-headline">Tipos de extintores y clases de fuego</div>
+        <div class="gv-deck">Qué agente extintor corresponde a cada combustible y qué errores evitar para no agravar un incendio.</div>
+      </div>
+    </div>
+
+    <div class="gv-main">
+      <div class="img-frame">
+        <img src="img/tipos-extintores.jpg" alt="Tipos de extintores y clases de fuego" style="max-height: 92mm;" />
+      </div>
+
+      <table class="gv-table">
+        <thead>
+          <tr>
+            <th style="width: 20%;">Extintor</th>
+            <th style="width: 15%;">Fuegos</th>
+            <th style="width: 35%;">Cómo apaga el fuego</th>
+            <th style="width: 30%;">Dónde se instala / Precaución</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Polvo ABC</strong><br />(6 kg / 9 kg)</td>
+            <td><strong>A · B · C</strong></td>
+            <td>Inhibe la reacción en cadena y sofoca la brasa.</td>
+            <td>Uso general (naves, garajes, portales). Deja residuo corrosivo en electrónica.</td>
+          </tr>
+          <tr>
+            <td><strong>CO₂</strong><br />(2 kg / 5 kg)</td>
+            <td><strong>B · Eléctrico</strong></td>
+            <td>Desplaza el oxígeno y enfría. Agente limpio sin residuo.</td>
+            <td>Cuadros eléctricos, salas técnicas y CPD. Sujetar por empuñadura (trompa a -78 °C).</td>
+          </tr>
+          <tr>
+            <td><strong>Agua / Espuma AFFF</strong></td>
+            <td><strong>A · B</strong></td>
+            <td>Enfría y crea una película acuosa que sella vapores.</td>
+            <td>Hospitales, hoteles y oficinas. No usar en tensión eléctrica sin ensayo dieléctrico.</td>
+          </tr>
+          <tr>
+            <td><strong>Clase F</strong><br />(Acetato potásico)</td>
+            <td><strong>F (Aceites)</strong></td>
+            <td>Saponifica el aceite creando una capa jabonosa aislante.</td>
+            <td>Cocinas industriales y freidoras. <strong>Prohibido</strong> proyectar agua sobre aceite.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="cards-row">
+        <div class="summary-card coral">
+          <h4>Clase A · Sólidos</h4>
+          <p>Madera, papel, cartón, tejidos o plásticos con brasa.</p>
+        </div>
+        <div class="summary-card mint">
+          <h4>Clase B · Líquidos</h4>
+          <p>Gasolina, gasóleo, disolventes, pinturas y alcoholes.</p>
+        </div>
+        <div class="summary-card amber">
+          <h4>Clase C · Gases</h4>
+          <p>Butano, propano, gas natural. Cortar suministro primero.</p>
+        </div>
+        <div class="summary-card red">
+          <h4>Clase F · Grasas</h4>
+          <p>Aceites vegetales/animales en cocinas a alta temperatura.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="gv-footer-bar">
+      <svg class="gv-flame" viewBox="0 0 24 24" fill="#f15a24"><path d="M12 2C9.5 6 7 8.5 7 12.5A5 5 0 0 0 17 12.5c0-2.5-1.5-4.5-2.5-6 0 2-1 3-2 3 0-2.5-.5-5-.5-7.5z"/></svg>
+      <div class="gv-kw">Clave</div>
+      <div class="gv-takeaway">Ante cuadros eléctricos recomienda siempre CO₂ (no daña equipos); en cocinas industriales verifica que exista un extintor Clase F específico.</div>
+    </div>
+  </div>
+
+  <!-- ==================== PÁGINA 5: FASCÍCULO 01 — REVISIONES, RETIMBRE Y 20 AÑOS ==================== -->
+  <div class="page">
+    <div class="gv-side-tab">Fascículo 01 · Extintores</div>
+
+    <div class="gv-header">
+      <div class="gv-circle">03</div>
+      <div class="gv-title-block">
+        <div class="gv-pill">Ciclo de Vida</div>
+        <div class="gv-headline">Revisiones, retimbre cada 5 años y caducidad a los 20</div>
+        <div class="gv-deck">Calendario legal RIPCI desde la fabricación del equipo hasta su retirada obligatoria.</div>
+      </div>
+    </div>
+
+    <div class="gv-main">
+      <!-- DIAGRAMA TIMELINE -->
+      <div style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; background: #f4f5f6;">
+        <svg viewBox="0 0 760 132" width="100%" xmlns="http://www.w3.org/2000/svg" style="font-family: 'Segoe UI', Arial, sans-serif;">
+          <line x1="40" y1="54" x2="720" y2="54" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>
+          <line x1="40" y1="54" x2="555" y2="54" stroke="#13294b" stroke-width="5" stroke-linecap="round"/>
+          <line x1="555" y1="54" x2="720" y2="54" stroke="#dc2626" stroke-width="5" stroke-linecap="round"/>
+
+          <circle cx="45" cy="54" r="12" fill="#13294b"/>
+          <text x="45" y="58" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">0</text>
+          <text x="45" y="25" text-anchor="middle" fill="#13294b" font-size="10" font-weight="bold">Fabricación</text>
+          <text x="45" y="82" text-anchor="middle" fill="#475569" font-size="8.5" font-weight="bold">Año 0</text>
+          <text x="45" y="95" text-anchor="middle" fill="#475569" font-size="8">Alta equipo</text>
+
+          <rect x="92" y="14" width="90" height="22" rx="6" fill="#fff7ed" stroke="#f15a24"/>
+          <text x="137" y="28" text-anchor="middle" fill="#c2410c" font-size="8.5" font-weight="bold">Cada 3M / 1A</text>
+          <text x="137" y="82" text-anchor="middle" fill="#13294b" font-size="8.5" font-weight="bold">Revisiones</text>
+          <text x="137" y="95" text-anchor="middle" fill="#475569" font-size="8">Tabla I y II</text>
+
+          <circle cx="220" cy="54" r="12" fill="#f15a24"/>
+          <text x="220" y="58" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">5</text>
+          <text x="220" y="25" text-anchor="middle" fill="#f15a24" font-size="10" font-weight="bold">1º Retimbre</text>
+          <text x="220" y="82" text-anchor="middle" fill="#13294b" font-size="8.5" font-weight="bold">Año 5</text>
+          <text x="220" y="95" text-anchor="middle" fill="#475569" font-size="8">Prueba hidráulica</text>
+
+          <circle cx="385" cy="54" r="12" fill="#f15a24"/>
+          <text x="385" y="58" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">10</text>
+          <text x="385" y="25" text-anchor="middle" fill="#f15a24" font-size="10" font-weight="bold">2º Retimbre</text>
+          <text x="385" y="82" text-anchor="middle" fill="#13294b" font-size="8.5" font-weight="bold">Año 10</text>
+          <text x="385" y="95" text-anchor="middle" fill="#475569" font-size="8">Prueba hidráulica</text>
+
+          <circle cx="550" cy="54" r="12" fill="#f15a24"/>
+          <text x="550" y="58" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">15</text>
+          <text x="550" y="25" text-anchor="middle" fill="#f15a24" font-size="10" font-weight="bold">3º Retimbre</text>
+          <text x="550" y="82" text-anchor="middle" fill="#13294b" font-size="8.5" font-weight="bold">Año 15</text>
+          <text x="550" y="95" text-anchor="middle" fill="#475569" font-size="8">Último retimbre</text>
+
+          <rect x="595" y="14" width="84" height="22" rx="6" fill="#fef3c7" stroke="#f59e0b"/>
+          <text x="637" y="28" text-anchor="middle" fill="#92400e" font-size="8" font-weight="bold">Aviso -3 meses</text>
+
+          <circle cx="715" cy="54" r="13" fill="#dc2626"/>
+          <text x="715" y="58" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">20</text>
+          <text x="715" y="25" text-anchor="middle" fill="#dc2626" font-size="10" font-weight="bold">CADUCIDAD</text>
+          <text x="715" y="82" text-anchor="middle" fill="#dc2626" font-size="8.5" font-weight="bold">Año 20</text>
+          <text x="715" y="95" text-anchor="middle" fill="#991b1b" font-size="8" font-weight="bold">Sustitución total</text>
+
+          <text x="380" y="122" text-anchor="middle" fill="#64748b" font-size="8.2" font-style="italic">
+            Ciclo de vida útil de un extintor en España (RIPCI RD 513/2017 y UNE 23120).
+          </text>
+        </svg>
+      </div>
+
+      <table class="gv-table">
+        <thead>
+          <tr>
+            <th style="width: 18%;">Operación</th>
+            <th style="width: 24%;">Quién la realiza</th>
+            <th style="width: 58%;">Qué se hace exactamente</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Trimestral (3M)</strong></td>
+            <td>Titular o mantenedora</td>
+            <td>Inspección visual: accesibilidad, señalización, precinto intacto, aguja en zona verde y etiqueta vigente.</td>
+          </tr>
+          <tr>
+            <td><strong>Anual (1A)</strong></td>
+            <td><strong>Empresa mantenedora</strong></td>
+            <td>Todo lo trimestral + verificación de peso (obligatorio en CO₂) y presión con manómetro patrón, manguera, válvula y nueva etiqueta anual.</td>
+          </tr>
+          <tr>
+            <td><strong>Retimbre (5A)</strong></td>
+            <td><strong>Mantenedora / Centro recarga</strong></td>
+            <td><strong>¿Qué es el retimbre?</strong> Prueba hidráulica (hidrostática) en taller para comprobar que la botella aguanta presión sin fisuras ni corrosión interna. Se vacía, se prueba con agua a presión, se seca, se recarga/cambia juntas y se troquela la nueva fecha en la placa de timbre.</td>
+          </tr>
+          <tr>
+            <td><strong>Caducidad (20A)</strong></td>
+            <td>Baja definitiva</td>
+            <td>Al cumplir <strong>20 años desde fabricación</strong> termina su vida útil legal. Está prohibido retimbrarlo o recargarlo: debe sustituirse por un equipo nuevo.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="cards-row">
+        <div class="summary-card coral">
+          <h4>Tabla I · 3 Meses</h4>
+          <p>Revisión visual rápida de estado, acceso, precinto y presión.</p>
+        </div>
+        <div class="summary-card mint">
+          <h4>Tabla II · 1 Año</h4>
+          <p>Revisión técnica completa por mantenedora + etiqueta anual.</p>
+        </div>
+        <div class="summary-card amber">
+          <h4>Retimbre · 5 Años</h4>
+          <p>Prueba hidráulica en taller en años 5, 10 y 15 + troquelado.</p>
+        </div>
+        <div class="summary-card red">
+          <h4>Baja · 20 Años</h4>
+          <p>Caducidad definitiva por normativa. Sustitución obligatoria.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="gv-footer-bar">
+      <svg class="gv-flame" viewBox="0 0 24 24" fill="#f15a24"><path d="M12 2C9.5 6 7 8.5 7 12.5A5 5 0 0 0 17 12.5c0-2.5-1.5-4.5-2.5-6 0 2-1 3-2 3 0-2.5-.5-5-.5-7.5z"/></svg>
+      <div class="gv-kw">Recuerda</div>
+      <div class="gv-takeaway">Si un extintor cumple 5 o 20 años dentro de los próximos 3 meses, deja anotado el aviso preventivo en Observaciones del parte.</div>
+    </div>
+  </div>
+
+  <!-- ==================== PÁGINA 6: FASCÍCULO 01 — GUÍA PRÁCTICA EN OBRA ==================== -->
+  <div class="page">
+    <div class="gv-side-tab">Fascículo 01 · Extintores</div>
+
+    <div class="gv-header">
+      <div class="gv-circle">04</div>
+      <div class="gv-title-block">
+        <div class="gv-pill">Paso a Paso en Obra</div>
+        <div class="gv-headline">Qué revisar en cada extintor, punto a punto</div>
+        <div class="gv-deck">Secuencia práctica de inspección para el técnico de campo y textos obligatorios de anomalía.</div>
+      </div>
+    </div>
+
+    <div class="gv-main">
+      <div class="check-grid">
+        <div class="check-box">
+          <h4>1. Emplazamiento y Señal</h4>
+          <ul>
+            <li><strong>Accesible:</strong> Sin cajas, puertas ni objetos delante.</li>
+            <li><strong>Altura &le; 1,70 m:</strong> Medido desde el suelo hasta la parte superior del extintor.</li>
+            <li><strong>Señal fotoluminiscente:</strong> Visible encima del equipo y sin desperfectos.</li>
+            <li><strong>Soporte firme:</strong> Bien anclado a pared o sobre peana estable.</li>
+          </ul>
+        </div>
+
+        <div class="check-box">
+          <h4>2. Estado y Presión / Peso</h4>
+          <ul>
+            <li><strong>Botella:</strong> Sin golpes, abolladuras ni óxido profundo.</li>
+            <li><strong>Precinto y pasador:</strong> Presentes e intactos.</li>
+            <li><strong>Manómetro:</strong> Aguja en zona verde (tocar suavemente para comprobar que no está clavada).</li>
+            <li><strong>CO₂:</strong> Pesar con báscula y contrastar con la tara del cuello.</li>
+            <li><strong>Manguera y boquilla:</strong> Flexibles, sin grietas ni obstrucciones.</li>
+          </ul>
+        </div>
+
+        <div class="check-box">
+          <h4>3. Control de Fechas</h4>
+          <ul>
+            <li><strong>Fabricación:</strong> Revisar año troquelado. Si tiene <strong>&ge; 20 años</strong>, es anomalía grave (sustituir).</li>
+            <li><strong>Último retimbre:</strong> Si han pasado <strong>&ge; 5 años</strong> (o desde fabricación si no tiene retimbre), requiere retimbrado.</li>
+            <li><strong>Proximidad (&le; 3 meses):</strong> Avisar en Observaciones si está cerca de cumplir 5 o 20 años.</li>
+          </ul>
+        </div>
+
+        <div class="check-box">
+          <h4>4. Etiqueta y Parte Digital</h4>
+          <ul>
+            <li><strong>Etiqueta anual:</strong> Pegar fecha de revisión sin tapar las instrucciones del fabricante.</li>
+            <li><strong>Ubicación (&le; 40 car.):</strong> Clara y exacta en el parte.</li>
+            <li><strong>Fotos:</strong> Adjuntar foto si existe cualquier anomalía o daño.</li>
+            <li><strong>Retirada a taller:</strong> Dejar equipo de sustitución y marcar <em>"Equipos retirados para retimbrar"</em> al cerrar.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout-box callout-warn">
+        <strong>Anomalías automáticas por fecha que deben figurar en el parte:</strong><br />
+        • <strong>&ge; 20 años:</strong> «Extintor caducado + de 20 años, se debe sustituir por equipo nuevo.»<br />
+        • <strong>&ge; 5 años:</strong> «Extintor necesita retimbrado obligatorio de los 5 años.»
+      </div>
+
+      <div class="cards-row">
+        <div class="summary-card coral">
+          <h4>Paso 1 · Entorno</h4>
+          <p>Acceso libre, altura &le; 1,70 m y cartel fotoluminiscente.</p>
+        </div>
+        <div class="summary-card mint">
+          <h4>Paso 2 · Mecánica</h4>
+          <p>Precinto, aguja verde o peso CO₂, manguera y botella.</p>
+        </div>
+        <div class="summary-card amber">
+          <h4>Paso 3 · Fechas</h4>
+          <p>Comprobar fabricación (20A) y último retimbre (5A).</p>
+        </div>
+        <div class="summary-card navy">
+          <h4>Paso 4 · Cierre</h4>
+          <p>Etiqueta pegada, parte guardado y foto si hay fallo.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="gv-footer-bar">
+      <svg class="gv-flame" viewBox="0 0 24 24" fill="#f15a24"><path d="M12 2C9.5 6 7 8.5 7 12.5A5 5 0 0 0 17 12.5c0-2.5-1.5-4.5-2.5-6 0 2-1 3-2 3 0-2.5-.5-5-.5-7.5z"/></svg>
+      <div class="gv-kw">En Obra</div>
+      <div class="gv-takeaway">Sigue siempre el mismo orden (Entorno → Mecánica → Fechas → Etiqueta y Parte): evitarás olvidos y el cliente tendrá un acta impecable.</div>
+    </div>
+  </div>
+
+</body>
+</html>

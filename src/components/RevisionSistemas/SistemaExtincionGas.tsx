@@ -370,6 +370,7 @@ export default function SistemaExtincionGas({
                                                                                                       const esNumeroOrden = labelLower.includes('orden');
                                                                                                       const esUCase = esUbicacionMarcaModelo(item.label, item.key);
                                                                         const esUbic = esCampoUbicacion(item.label, item.key);
+                                                                        const esUbicRecipientes = labelLower.includes('ubicacion') && (labelLower.includes('alojad') || labelLower.includes('almacenad') || labelLower.includes('recipiente') || labelLower.includes('cilindro'));
                                                                         const textoVal = esNumeroOrden ? (eq.codigo || '') : (typeof val === 'string' ? val : '');
                                                                         const esExcedido40 = esUbic && typeof textoVal === 'string' && textoVal.length > 40;
                                                                                                       const placeholderTexto = labelLower.includes('referencia') && labelLower.includes('instalacion')
@@ -384,7 +385,7 @@ export default function SistemaExtincionGas({
                                                                                                                       handleCheckChange(eq.id, item.key, e.target.value);
                                                                                                                   }
                                                                                                               }}
-                                                                                                              className={`w-full px-2 py-1.5 rounded-lg text-xs outline-none transition-colors ${esExcedido40 ? 'bg-red-50 border-2 border-red-500 text-red-700 font-bold focus:border-red-600 focus:ring-2 focus:ring-red-500/20' : 'bg-white border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20'} ${esNumeroOrden ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''} ${esUCase ? 'uppercase' : ''}`}
+                                                                                                              className={`w-full px-2 py-1.5 rounded-lg text-xs outline-none transition-colors ${esExcedido40 ? 'bg-red-50 border-2 border-red-500 text-red-700 font-bold focus:border-red-600 focus:ring-2 focus:ring-red-500/20' : esUbicRecipientes ? 'bg-yellow-100 border-2 border-yellow-400 text-slate-900 font-semibold focus:border-yellow-500 focus:ring-2 focus:ring-yellow-400/30' : 'bg-white border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20'} ${esNumeroOrden ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''} ${esUCase ? 'uppercase' : ''}`}
                                                                                                               placeholder={placeholderTexto}
                                                                                                               readOnly={esNumeroOrden}
                                                                                                           />
@@ -481,6 +482,7 @@ export default function SistemaExtincionGas({
                                                                                  const esNumeroOrden = labelLower.includes('orden');
                                                                                  const esUCase = esUbicacionMarcaModelo(item.label, item.key);
                                                                         const esUbic = esCampoUbicacion(item.label, item.key);
+                                                                        const esUbicRecipientes = labelLower.includes('ubicacion') && (labelLower.includes('alojad') || labelLower.includes('almacenad') || labelLower.includes('recipiente') || labelLower.includes('cilindro'));
                                                                         const textoVal = esNumeroOrden ? (eq.codigo || '') : (typeof val === 'string' ? val : '');
                                                                         const esExcedido40 = esUbic && typeof textoVal === 'string' && textoVal.length > 40;
                                                                                  if (esNumeroOrden) console.log('🔍 Campo Nº Orden detectado, eq.codigo =', eq.codigo);
@@ -499,7 +501,7 @@ export default function SistemaExtincionGas({
                                                                                                      handleCheckChange(eq.id, item.key, e.target.value);
                                                                                                  }
                                                                                              }}
-                                                                                             className={`w-full px-2 py-1.5 rounded-lg text-xs outline-none transition-colors ${esExcedido40 ? 'bg-red-50 border-2 border-red-500 text-red-700 font-bold focus:border-red-600 focus:ring-2 focus:ring-red-500/20' : 'bg-white border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20'} ${esNumeroOrden ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''} ${tieneValorTexto ? 'font-bold' : ''} ${esUCase ? 'uppercase' : ''}`}
+                                                                                             className={`w-full px-2 py-1.5 rounded-lg text-xs outline-none transition-colors ${esExcedido40 ? 'bg-red-50 border-2 border-red-500 text-red-700 font-bold focus:border-red-600 focus:ring-2 focus:ring-red-500/20' : esUbicRecipientes ? 'bg-yellow-100 border-2 border-yellow-400 text-slate-900 font-semibold focus:border-yellow-500 focus:ring-2 focus:ring-yellow-400/30' : 'bg-white border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20'} ${esNumeroOrden ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''} ${tieneValorTexto ? 'font-bold' : ''} ${esUCase ? 'uppercase' : ''}`}
                                                                                              placeholder={placeholderTexto}
                                                                                              readOnly={esNumeroOrden}
                                                                                          />

@@ -318,7 +318,7 @@ if (fs.existsSync(pdfGenPath)) {
   }
   const certIdx = pdfContent.indexOf('export const generarCertificadoPDF');
   const certSlice = certIdx !== -1 ? pdfContent.slice(certIdx) : '';
-  if (!certSlice.includes('box1X = 22') || !certSlice.includes('box2X = 113') || certSlice.includes('Conformidad Cliente')) {
+  if ((!certSlice.includes('box1X = margen') && !certSlice.includes('box1X = 22')) || (!certSlice.includes('box2X = pageWidth - margen - boxW') && !certSlice.includes('box2X = 113')) || certSlice.includes('Conformidad Cliente')) {
     errors.push('CRÍTICO: pdfGenerator.ts carece de la distribución de 2 firmas oficiales o contiene la casilla cliente en el Certificado Oficial (AGENTS.md REGLA 28).');
   }
 }
@@ -606,7 +606,7 @@ if (fs.existsSync(pdfGenPath)) {
   if (!pdfContent.includes('SISTEMAS Y EQUIPOS INSTALADOS:') || !pdfContent.includes('ABANFOC S.L. CERTIFICA:')) {
     errors.push('CRÍTICO: pdfGenerator.ts carece del título "SISTEMAS Y EQUIPOS INSTALADOS:" o del prefijo en negrita "ABANFOC S.L. CERTIFICA:" (AGENTS.md REGLA 46).');
   }
-  if (!pdfContent.includes('!esInstalacion') || !pdfContent.includes('i < 4 ? 20 : 28')) {
+  if (!pdfContent.includes('!esInstalacion') || (!pdfContent.includes('isColA ? 20 : 28') && !pdfContent.includes('i < 4 ? 20 : 28'))) {
     errors.push('CRÍTICO: pdfGenerator.ts carece de la supresión de resultado o el desplazamiento de 8 puntos en certificados de instalación (AGENTS.md REGLA 46).');
   }
 }
@@ -3304,6 +3304,39 @@ if (fs.existsSync(pdfGenPath)) {
   if (!app154.includes('bgLoginEnabled') || !app154.includes('Atrás')) {
     errors.push('CRÍTICO: App.tsx debe mantener bgLoginEnabled y el botón circular azul Atrás en login/horario (REGLA 163).');
   }
+
+// 92. Verificación de Extinción Gas 3.1, Configuración de Firmas y Certificado PDF (AGENTS.md REGLA 164)
+const gasPath164 = path.join(__dirname, '..', 'src', 'components', 'RevisionSistemas', 'SistemaExtincionGas.tsx');
+if (fs.existsSync(gasPath164)) {
+  const gas164 = fs.readFileSync(gasPath164, 'utf8');
+  if (!gas164.includes('esUbicRecipientes') || !gas164.includes('bg-yellow-100')) {
+    errors.push('CRÍTICO: SistemaExtincionGas.tsx debe mantener el resaltado amarillo en el campo 3.1 Ubicación de recipientes (REGLA 164).');
+  }
+}
+if (fs.existsSync(ajustesPath161)) {
+  const aj164 = fs.readFileSync(ajustesPath161, 'utf8');
+  if (!aj164.includes('Configuración de firmas') || !aj164.includes('subscribeFirmasConfig') || !aj164.includes('addFirmaConfig')) {
+    errors.push('CRÍTICO: Ajustes.tsx debe mantener la tarjeta y gestión de Configuración de firmas (REGLA 164).');
+  }
+}
+if (fs.existsSync(certsPath)) {
+  const c164 = fs.readFileSync(certsPath, 'utf8');
+  if (!c164.includes('modoCentroManual') || !c164.includes('centroNombreLibre') || !c164.includes('firmasConfig') || c164.includes('Observaciones Adicionales (Resaltadas en Amarillo)')) {
+    errors.push('CRÍTICO: Certificados.tsx debe mantener centro manual dual, selector de firmas guardadas y omitir el cuadro amarillo de observaciones del formulario (REGLA 164).');
+  }
+}
+if (fs.existsSync(firebasePath)) {
+  const fb164 = fs.readFileSync(firebasePath, 'utf8');
+  if (!fb164.includes('configuracion_firmas') || !fb164.includes('subscribeFirmasConfig') || !fb164.includes('centroNombreLibre')) {
+    errors.push('CRÍTICO: firebase.tsx debe mantener configuracion_firmas y centroNombreLibre en subscribeCertificados (REGLA 164).');
+  }
+}
+if (fs.existsSync(pdfGenPath)) {
+  const pdf164 = fs.readFileSync(pdfGenPath, 'utf8');
+  if (!pdf164.includes('cardEmpH = 45') || !pdf164.includes('metaRightX') || !pdf164.includes('ey += 4.8') || !pdf164.includes('box1X = margen')) {
+    errors.push('CRÍTICO: pdfGenerator.ts debe mantener la maquetación oficial del Certificado (cardEmpH=45, meta bajo logo, ey+=4.8 y box1X=margen) (REGLA 164).');
+  }
+}
 
 // Resultado de la verificación
 if (errors.length > 0) {

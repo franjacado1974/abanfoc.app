@@ -7,7 +7,7 @@ import {
 import { HandOptionsIcon } from './components/HandOptionsIcon';
 import ConfirmationModal from './ConfirmationModal';
 import { generarCertificadoPDF, generarCertificadoPDFView } from './pdfGenerator';
-import { subscribeCertificados, deleteCertificado, addCertificado } from './firebase';
+import { subscribeCertificados, deleteCertificado, addCertificado, subscribeFirmasConfig, type FirmaConfig } from './firebase';
 import {
   obtenerSiguienteNumeroCertificadoConfigurado,
   registrarNumeroGenerado,
@@ -158,11 +158,19 @@ export default function Certificados() {
   // Modal de creación y edición manual
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingCert, setEditingCert] = useState<any | null>(null);
-  const canvasTecnicoRef = useRef<HTMLCanvasElement>(null);
   const [firmaTecnicoData, setFirmaTecnicoData] = useState<string>('');
+  const canvasTecnicoRef = useRef<HTMLCanvasElement>(null);
+  const [firmasConfig, setFirmasConfig] = useState<FirmaConfig[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('firecheck_db_firmas') || '[]');
+    } catch { return []; }
+  });
+  const [firmaGuardadaId, setFirmaGuardadaId] = useState<string>('');
+  const [modoCentroManual, setModoCentroManual] = useState(false);
   const [formManualCert, setFormManualCert] = useState({
     clienteId: '',
     centroId: '',
+    centroNombreLibre: '',
     tecnicoId: '',
     tipoCertificado: 'revision',
     tituloCertificado: '',
@@ -252,11 +260,18 @@ export default function Certificados() {
       setCertificados(firebaseCertificados);
       localStorage.setItem('firecheck_db_certificados', JSON.stringify(firebaseCertificados));
     });
+    const unsubFirmas = subscribeFirmasConfig((list) => {
+      setFirmasConfig(list);
+      try {
+        localStorage.setItem('firecheck_db_firmas', JSON.stringify(list));
+      } catch { /* ignore */ }
+    });
     const storedEquipos = JSON.parse(localStorage.getItem('firecheck_db_equipos_instalados') || '[]');
     setEquipos(storedEquipos);
 
     return () => {
       unsubCertificados();
+      unsubFirmas();
     };
   }, []);
 
@@ -280,6 +295,7 @@ export default function Certificados() {
   const handleOpenCreateModal = (tipoId?: string) => {
     setEditingCert(null);
     setFirmaTecnicoData('');
+    setFirmaGuardadaId('');
     const catId = tipoId || 'revision';
     const cat = CATEGORIAS_CERTIFICADO.find(c => c.id === catId) || CATEGORIAS_CERTIFICADO[0];
     const year = new Date().getFullYear();
@@ -287,9 +303,11 @@ export default function Certificados() {
     const randomCorr = Math.floor(1000 + Math.random() * 9000);
     const numSugerido = numConfig || `CERT-${year}-${randomCorr}`;
 
+    setModoCentroManual(false);
     setFormManualCert({
       clienteId: '',
       centroId: '',
+      centroNombreLibre: '',
       tecnicoId: tecnicos[0]?.id || '',
       tipoCertificado: cat.id,
       tituloCertificado: cat.id === 'generico' ? 'CERTIFICADO DE GARANTÍA Y CONFORMIDAD' : '',
@@ -305,9 +323,12 @@ export default function Certificados() {
   const handleOpenEditModal = (cert: any) => {
     setEditingCert(cert);
     setFirmaTecnicoData(cert.firmaTecnico || '');
+    setFirmaGuardadaId('');
+    setModoCentroManual(Boolean(cert.centroNombreLibre && !cert.centroId));
     setFormManualCert({
       clienteId: cert.clienteId || '',
       centroId: cert.centroId || '',
+      centroNombreLibre: cert.centroNombreLibre || '',
       tecnicoId: cert.tecnicoId || '',
       tipoCertificado: cert.tipoCertificado || 'revision',
       tituloCertificado: cert.tituloCertificado || '',
@@ -333,9 +354,14 @@ export default function Certificados() {
   const handleSaveManualCert = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formManualCert.clienteId) return alert('Por favor, selecciona un cliente.');
-    if (!formManualCert.centroId) return alert('Por favor, selecciona un centro de trabajo.');
+    const centroManualLimpio = (formManualCert.centroNombreLibre || '').trim();
+    if (!formManualCert.centroId && !centroManualLimpio) {
+      return alert('Por favor, selecciona o escribe un centro de trabajo.');
+    }
 
-    const centroObj = centros.find(c => c._docId === formManualCert.centroId || c.id === formManualCert.centroId);
+    const centroObj = formManualCert.centroId
+      ? centros.find(c => c._docId === formManualCert.centroId || c.id === formManualCert.centroId)
+      : null;
     const empId = centroObj?.empresaId || '';
 
     const catInfo = CATEGORIAS_CERTIFICADO.find(c => c.id === formManualCert.tipoCertificado);
@@ -347,7 +373,8 @@ export default function Certificados() {
     const certToSave: any = editingCert ? {
       ...editingCert,
       clienteId: formManualCert.clienteId,
-      centroId: formManualCert.centroId,
+      centroId: modoCentroManual ? '' : formManualCert.centroId,
+      centroNombreLibre: modoCentroManual ? centroManualLimpio : '',
       empresaId: empId || editingCert.empresaId || '',
       numeroMantenimiento: formManualCert.numeroMantenimiento.trim() || editingCert.numeroMantenimiento,
       fechaCreacion: formManualCert.fechaCreacion ? new Date(formManualCert.fechaCreacion).toISOString() : editingCert.fechaCreacion,
@@ -362,7 +389,8 @@ export default function Certificados() {
     } : {
       id: `cert-man-${Date.now()}`,
       clienteId: formManualCert.clienteId,
-      centroId: formManualCert.centroId,
+      centroId: modoCentroManual ? '' : formManualCert.centroId,
+      centroNombreLibre: modoCentroManual ? centroManualLimpio : '',
       empresaId: empId,
       parteId: `parte-man-${Date.now()}`,
       numeroMantenimiento: formManualCert.numeroMantenimiento.trim() || `CERT-${new Date().getFullYear()}-001`,
@@ -412,11 +440,13 @@ export default function Certificados() {
       const certNum = cert.numeroMantenimiento || cert.id || '';
       const tituloCert = cert.tituloCertificado || '';
 
+      const centroNombreCert = centro?.nombre || cert.centroNombreLibre || '';
+
       return (
         certNum.toLowerCase().includes(term) ||
         tituloCert.toLowerCase().includes(term) ||
         (cliente && cliente.nombre.toLowerCase().includes(term)) ||
-        (centro && centro.nombre.toLowerCase().includes(term))
+        (centroNombreCert && centroNombreCert.toLowerCase().includes(term))
       );
     });
 
@@ -455,8 +485,15 @@ export default function Certificados() {
 
   const handleGenerarPDF = async (cert: any) => {
     try {
-      const centro = centros.find(c => c._docId === cert.centroId || c.id === cert.centroId);
       const cliente = clientes.find(cl => cl.id === cert.clienteId);
+      const centroEncontrado = centros.find(c => c._docId === cert.centroId || c.id === cert.centroId);
+      const centro = centroEncontrado || (cert.centroNombreLibre ? {
+        id: 'manual',
+        nombre: cert.centroNombreLibre,
+        direccion: cliente?.direccion || '',
+        poblacion: cliente?.poblacion || '',
+        provincia: cliente?.provincia || ''
+      } : null);
       const tecnico = tecnicos.find(t => t.id === cert.tecnicoId);
       
       if (!centro || !cliente) {
@@ -464,8 +501,8 @@ export default function Certificados() {
         return;
       }
       
-      const sistemasDelCentro = sistemas.filter((s: any) => s.centroId === centro._docId || s.centroId === centro.id);
-      const equiposDelCentro = equipos.filter((e: any) => e.centroId === centro._docId || e.centroId === centro.id);
+      const sistemasDelCentro = centroEncontrado ? sistemas.filter((s: any) => s.centroId === centroEncontrado._docId || s.centroId === centroEncontrado.id) : [];
+      const equiposDelCentro = centroEncontrado ? equipos.filter((e: any) => e.centroId === centroEncontrado._docId || e.centroId === centroEncontrado.id) : [];
       
       const albaranes = JSON.parse(localStorage.getItem('firecheck_db_albaranes') || '[]');
       const albaranData = albaranes.find((a: any) => a.parteId === cert.parteId);
@@ -497,12 +534,19 @@ export default function Certificados() {
 
   const handleViewPDF = async (cert: any) => {
     try {
-      const centro = centros.find(c => c._docId === cert.centroId || c.id === cert.centroId);
       const cliente = clientes.find(cl => cl.id === cert.clienteId);
+      const centroEncontrado = centros.find(c => c._docId === cert.centroId || c.id === cert.centroId);
+      const centro = centroEncontrado || (cert.centroNombreLibre ? {
+        id: 'manual',
+        nombre: cert.centroNombreLibre,
+        direccion: cliente?.direccion || '',
+        poblacion: cliente?.poblacion || '',
+        provincia: cliente?.provincia || ''
+      } : null);
       const tecnico = tecnicos.find(t => t.id === cert.tecnicoId);
       if (!centro || !cliente) return;
-      const sistemasDelCentro = sistemas.filter((s: any) => s.centroId === centro._docId || s.centroId === centro.id);
-      const equiposDelCentro = equipos.filter((e: any) => e.centroId === centro._docId || e.centroId === centro.id);
+      const sistemasDelCentro = centroEncontrado ? sistemas.filter((s: any) => s.centroId === centroEncontrado._docId || s.centroId === centroEncontrado.id) : [];
+      const equiposDelCentro = centroEncontrado ? equipos.filter((e: any) => e.centroId === centroEncontrado._docId || e.centroId === centroEncontrado.id) : [];
       const albaranes = JSON.parse(localStorage.getItem('firecheck_db_albaranes') || '[]');
       const albaranData = albaranes.find((a: any) => a.parteId === cert.parteId);
       
@@ -696,7 +740,7 @@ export default function Certificados() {
                     <div className="flex md:hidden mb-1">
                       <div>
                         <p className="text-sm font-medium text-zinc-800">{cliente?.nombre || 'Desconocido'}</p>
-                        <p className="text-xs text-zinc-500">{centro?.nombre || 'Sin centro'}</p>
+                        <p className="text-xs text-zinc-500">{centro?.nombre || cert.centroNombreLibre || 'Sin centro'}</p>
                       </div>
                     </div>
                     <div className="flex md:hidden items-center justify-between mt-1">
@@ -760,7 +804,7 @@ export default function Certificados() {
                           {cliente?.nombre || 'Desconocido'}
                         </p>
                         <p className="text-xs font-normal text-zinc-500 truncate mt-0.5">
-                          {centro?.nombre || 'Sin centro'}
+                          {centro?.nombre || cert.centroNombreLibre || 'Sin centro'}
                         </p>
                       </div>
                       <div className="w-28 shrink-0">
@@ -904,7 +948,7 @@ export default function Certificados() {
 
                   <div>
                     <p className="text-sm font-bold text-slate-900">{tituloCert}</p>
-                    <p className="text-xs font-medium text-slate-600 mt-0.5">{cliente?.nombre} · {centro?.nombre || 'Sin centro'}</p>
+                    <p className="text-xs font-medium text-slate-600 mt-0.5">{cliente?.nombre} · {centro?.nombre || accionesModalItem.centroNombreLibre || 'Sin centro'}</p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 pt-1 border-t border-slate-200/60">
@@ -1108,23 +1152,54 @@ export default function Certificados() {
                     options={clienteOptions}
                     value={formManualCert.clienteId}
                     onChange={(val) => {
-                      setFormManualCert(prev => ({ ...prev, clienteId: val, centroId: '' }));
+                      const tieneCentrosCli = centros.some(c => c.clienteId === val);
+                      setModoCentroManual(Boolean(val && !tieneCentrosCli));
+                      setFormManualCert(prev => ({ ...prev, clienteId: val, centroId: '', centroNombreLibre: '' }));
                     }}
                     placeholder="-- Buscar o seleccionar cliente --"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-zinc-700 uppercase mb-1.5">Centro de Trabajo *</label>
-                  <SearchableSelect
-                    options={centroOptions}
-                    value={formManualCert.centroId}
-                    disabled={!formManualCert.clienteId}
-                    onChange={(val) => {
-                      setFormManualCert(prev => ({ ...prev, centroId: val }));
-                    }}
-                    placeholder={!formManualCert.clienteId ? '-- Selecciona primero un cliente --' : '-- Buscar o seleccionar centro --'}
-                  />
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label className="block text-xs font-bold text-zinc-700 uppercase">Centro de Trabajo *</label>
+                    {formManualCert.clienteId && centrosFiltradosPorCliente.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextManual = !modoCentroManual;
+                          setModoCentroManual(nextManual);
+                          setFormManualCert(prev => ({
+                            ...prev,
+                            centroId: nextManual ? '' : prev.centroId,
+                            centroNombreLibre: nextManual ? prev.centroNombreLibre : ''
+                          }));
+                        }}
+                        className="text-[11px] font-bold text-blue-600 hover:text-blue-800 underline cursor-pointer"
+                      >
+                        {modoCentroManual ? 'Elegir de la lista' : 'Escribir manualmente'}
+                      </button>
+                    )}
+                  </div>
+                  {modoCentroManual ? (
+                    <input
+                      type="text"
+                      value={formManualCert.centroNombreLibre}
+                      onChange={(e) => setFormManualCert(prev => ({ ...prev, centroNombreLibre: e.target.value, centroId: '' }))}
+                      placeholder="Escribe el nombre del centro de trabajo..."
+                      className="w-full px-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-sm outline-none focus:bg-white focus:border-black transition-all text-zinc-900"
+                    />
+                  ) : (
+                    <SearchableSelect
+                      options={centroOptions}
+                      value={formManualCert.centroId}
+                      disabled={!formManualCert.clienteId}
+                      onChange={(val) => {
+                        setFormManualCert(prev => ({ ...prev, centroId: val, centroNombreLibre: '' }));
+                      }}
+                      placeholder={!formManualCert.clienteId ? '-- Selecciona primero un cliente --' : '-- Buscar o seleccionar centro --'}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -1183,59 +1258,78 @@ export default function Certificados() {
               <div>
                 <label className="block text-xs font-bold text-zinc-700 uppercase mb-1.5">Texto / Declaración del Certificado</label>
                 <textarea
-                  rows={4}
+                  rows={6}
                   value={formManualCert.textoCertificado}
                   onChange={e => setFormManualCert({ ...formManualCert, textoCertificado: e.target.value })}
                   placeholder="Redacta la declaración oficial de certificación..."
-                  className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-medium outline-none focus:bg-white focus:border-black transition-all text-zinc-900 resize-none leading-relaxed"
-                />
-              </div>
-
-              {/* Observaciones adicionales */}
-              <div>
-                <label className="block text-xs font-bold text-amber-800 uppercase mb-1.5 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                  Observaciones Adicionales (Resaltadas en Amarillo)
-                </label>
-                <textarea
-                  rows={2}
-                  value={formManualCert.observaciones}
-                  onChange={e => setFormManualCert({ ...formManualCert, observaciones: e.target.value })}
-                  placeholder="Anotaciones importantes o aclaraciones técnicas..."
-                  className="w-full px-4 py-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-950 placeholder-amber-700/40 outline-none focus:bg-amber-100 focus:border-amber-400 transition-all resize-none"
+                  className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-medium outline-none focus:bg-white focus:border-black transition-all text-zinc-900 resize-y min-h-[120px] leading-relaxed"
                 />
               </div>
 
               {/* Firma del Técnico Mantenedor */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
                   <label className="block text-xs font-bold text-zinc-700 uppercase flex items-center gap-1.5">
                     <Pencil className="w-3.5 h-3.5 text-black" />
                     Firma del Técnico Mantenedor
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (canvasTecnicoRef.current) {
-                        const ctx = canvasTecnicoRef.current.getContext('2d');
-                        ctx?.clearRect(0, 0, canvasTecnicoRef.current.width, canvasTecnicoRef.current.height);
-                      }
-                      setFirmaTecnicoData('');
-                    }}
-                    className="text-[11px] font-bold text-red-600 hover:text-red-700 hover:underline cursor-pointer"
-                  >
-                    Limpiar firma
-                  </button>
+                  <div className="flex items-center gap-3">
+                    {firmasConfig.length > 0 && (
+                      <select
+                        value={firmaGuardadaId}
+                        onChange={(e) => {
+                          const idSel = e.target.value;
+                          setFirmaGuardadaId(idSel);
+                          const fObj = firmasConfig.find(f => (f._docId || f.id) === idSel);
+                          if (fObj) {
+                            if (canvasTecnicoRef.current) {
+                              const ctx = canvasTecnicoRef.current.getContext('2d');
+                              ctx?.clearRect(0, 0, canvasTecnicoRef.current.width, canvasTecnicoRef.current.height);
+                            }
+                            setFirmaTecnicoData(fObj.firmaUrl);
+                          }
+                        }}
+                        className="px-2.5 py-1 bg-white border border-zinc-300 rounded-lg text-[11px] font-bold text-zinc-800 outline-none focus:border-black cursor-pointer"
+                      >
+                        <option value="">-- Elegir firma guardada --</option>
+                        {firmasConfig.map(f => (
+                          <option key={f._docId || f.id} value={f._docId || f.id}>
+                            Firma: {f.usuario}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (canvasTecnicoRef.current) {
+                          const ctx = canvasTecnicoRef.current.getContext('2d');
+                          ctx?.clearRect(0, 0, canvasTecnicoRef.current.width, canvasTecnicoRef.current.height);
+                        }
+                        setFirmaTecnicoData('');
+                        setFirmaGuardadaId('');
+                      }}
+                      className="text-[11px] font-bold text-red-600 hover:text-red-700 hover:underline cursor-pointer"
+                    >
+                      Limpiar firma
+                    </button>
+                  </div>
                 </div>
                 <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-2.5">
-                  <canvas
-                    ref={canvasTecnicoRef}
-                    width={600}
-                    height={160}
-                    className="w-full h-32 bg-white border border-zinc-300/80 rounded-xl touch-none shadow-inner cursor-crosshair"
-                  />
+                  {firmaGuardadaId && firmaTecnicoData ? (
+                    <div className="w-full h-32 bg-white border border-zinc-300/80 rounded-xl flex items-center justify-center p-2 shadow-inner">
+                      <img src={firmaTecnicoData} alt="Firma seleccionada" className="max-w-full max-h-full object-contain" />
+                    </div>
+                  ) : (
+                    <canvas
+                      ref={canvasTecnicoRef}
+                      width={600}
+                      height={160}
+                      className="w-full h-32 bg-white border border-zinc-300/80 rounded-xl touch-none shadow-inner cursor-crosshair"
+                    />
+                  )}
                   <p className="text-[10px] text-zinc-400 text-center mt-1.5">
-                    Dibuja la firma del técnico mantenedor directamente sobre el recuadro blanco
+                    {firmaGuardadaId ? 'Firma cargada desde Configuración de Firmas (pulsa "Limpiar firma" para dibujar manualmente)' : 'Dibuja la firma del técnico mantenedor directamente sobre el recuadro blanco o elige una guardada'}
                   </p>
                 </div>
               </div>
@@ -1337,7 +1431,7 @@ export default function Certificados() {
                     </div>
                     <div>
                       <p className="text-xs text-zinc-400 font-medium">Centro de Trabajo</p>
-                      <p className="text-sm font-bold text-zinc-900">{centro?.nombre || 'Sin centro'}</p>
+                      <p className="text-sm font-bold text-zinc-900">{centro?.nombre || selectedCert.centroNombreLibre || 'Sin centro'}</p>
                       {centro && <p className="text-xs text-zinc-500">{centro.direccion}, {centro.poblacion}</p>}
                     </div>
                   </div>

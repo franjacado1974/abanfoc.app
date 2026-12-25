@@ -2160,3 +2160,19 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
   - En `App.tsx` (login y control horario), el botón de retroceso usa círculo azul con flecha blanca y texto `Atrás`.
   - En `Loader.tsx`, barra segmentada de **3 segundos** (`duration = 3000`, `0%` a `100%` sin bucle), porcentaje visible y texto `Cargando información y entorno de Salamandra`.
   - En `Ajustes.tsx` (`view === 'loader_image'`), `firebase.tsx`, `Loader.tsx`, `App.tsx` y `main.tsx`, cada una de las 3 tarjetas dispone de su interruptor **ON / OFF** (`loaderEnabled`, `fondoLoginEnabled`, `fondoLoaderEnabled`).
+
+---
+
+## REGLA 164 — Blindaje de Ubicación Recipientes Extinción Gas, Certificados (Centro Manual, Firmas Guardadas, Sin Observaciones Amarillas) y Maquetación Certificado PDF (`SistemaExtincionGas.tsx`, `Ajustes.tsx`, `Certificados.tsx`, `firebase.tsx`, `pdfGenerator.ts`)
+- **Extinción Automática con Gas — Ubicación de Recipientes `3.1` (`src/components/RevisionSistemas/SistemaExtincionGas.tsx`, `src/pdfGenerator.ts`)**:
+  - En `SistemaExtincionGas.tsx`, el campo de respuesta `3.1` (`esUbicRecipientes`) debe resaltarse en amarillo (`bg-yellow-100 border-2 border-yellow-400`), manteniendo el aviso rojo si supera los 40 caracteres.
+  - En `pdfGenerator.ts`, la ubicación de recipientes bajo el apartado 3 se pinta en franja horizontal amarilla (`#FFF9C4`) sin columna de estado, arrancando la tabla de inventario de cilindros justo debajo.
+- **Certificados Manuales: Centro Dual, Declaración Ampliable, Sin Observaciones Amarillas y Firmas de Usuario (`src/Certificados.tsx`, `src/Ajustes.tsx`, `src/firebase.tsx`)**:
+  - `Certificados.tsx` permite alternar entre selector de centros del cliente y escritura libre (`modoCentroManual` / `centroNombreLibre`), `subscribeCertificados` en `firebase.tsx` conserva `centroNombreLibre`, el textarea de declaración arranca con `rows={6}` y `resize-y`, y no existe el cuadro amarillo de Observaciones Adicionales en el formulario.
+  - En `Ajustes.tsx` (`view === 'firmas'`) y `firebase.tsx` (`configuracion_firmas`, `subscribeFirmasConfig`, `addFirmaConfig`, `deleteFirmaConfig`), se pueden guardar imágenes de firma asociadas a nombres de usuario y seleccionarlas en `Certificados.tsx` (`firmasConfig`, `firmaGuardadaId`).
+- **Maquetación Oficial Certificado PDF (`src/pdfGenerator.ts`)**:
+  - `dibujarFirmaAjustada` resuelve URLs remotas mediante `fetchImageToBase64` antes de insertar la firma.
+  - El logotipo de Empresa Mantenedora hace respaldo automático a `/logo.png` si falla la URL configurada.
+  - La tarjeta **Empresa Mantenedora** (`cardEmpH = 45`) incluye `N.º Mantenimiento`, `Fecha de emisión` y `Técnico actuante` debajo del logotipo, con interlineado `ey += 4.8`.
+  - **Datos de la Instalación** contiene exclusivamente `Cliente`, `Centro`, `Dirección`, `Población` y `Provincia` (debajo de `Población`).
+  - Las dos casillas de firma (**El Técnico Titulado** y **Técnico mantenedor**) se renderizan siempre en los 5 tipos de certificado, con `El Técnico Titulado` alineado al margen izquierdo (`box1X = margen`).

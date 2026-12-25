@@ -840,9 +840,13 @@ export const optimizarImagenParaPDF = async (
 };
 
 export const dibujarFirmaAjustada = async (doc: jsPDF, base64Image: string | null | undefined, boxX: number, boxY: number, boxW: number, boxH: number) => {
-  if (!base64Image || typeof base64Image !== 'string' || (!base64Image.startsWith('data:image') && !base64Image.startsWith('data:application'))) return;
+  if (!base64Image || typeof base64Image !== 'string') return;
+  const resolvedImage = (base64Image.startsWith('data:image') || base64Image.startsWith('data:application'))
+    ? base64Image
+    : await fetchImageToBase64(base64Image);
+  if (!resolvedImage || (!resolvedImage.startsWith('data:image') && !resolvedImage.startsWith('data:application'))) return;
   try {
-    const { base64: firmaOpt, format } = await optimizarImagenParaPDF(base64Image, 600, 0.7, true);
+    const { base64: firmaOpt, format } = await optimizarImagenParaPDF(resolvedImage, 600, 0.7, true);
     const props = doc.getImageProperties(firmaOpt);
     if (!props || !props.width || !props.height) return;
     const ratio = props.width / props.height;
@@ -3599,14 +3603,14 @@ export const generarActaExtintoresPDF = async (
               const checkRows: any[] = [];
               for (const item of normalItems) {
                 let rawVal = eq[item.key];
+                const itemLblNorm = (item.label || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
                 if ((rawVal === undefined || rawVal === '' || rawVal === '-')) {
-                  const lLower = (item.label || '').toLowerCase();
-                  if (lLower.includes('cuadro')) {
+                  if (itemLblNorm.includes('cuadro')) {
                     rawVal = eq[item.key] || (eq as any).cuadroControl || (eq as any).ubicacionCuadro || (eq as any).cuadro || rawVal;
-                  } else if (lLower.includes('central')) {
+                  } else if (itemLblNorm.includes('central')) {
                     rawVal = eq[item.key] || (eq as any).ubicacionCentral || (eq as any).central || eq.ubicacion || rawVal;
-                  } else if (lLower.includes('ubicacion') || lLower.includes('cobertura')) {
-                    rawVal = eq.ubicacion || eq.cobertura || rawVal;
+                  } else if (itemLblNorm.includes('ubicacion') || itemLblNorm.includes('cobertura')) {
+                    rawVal = eq[item.key] || eq.ubicacion || eq.cobertura || rawVal;
                   }
                 }
                 const itemOpciones = (item as any).opciones || [];
@@ -3620,7 +3624,6 @@ export const generarActaExtintoresPDF = async (
                   }
                 }
 
-                const itemLblNorm = (item.label || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
                 const secTitleUpper = (sec.title || '').toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
                 const isManifoldSec = secTitleUpper.includes('MANIFOLD') || secTitleUpper.includes('COLECTOR');
                 const itemIndex = normalItems.indexOf(item);
@@ -3636,7 +3639,8 @@ export const generarActaExtintoresPDF = async (
                 const isAbastecePregunta = !isCheckItem && (itemLblNorm.includes('instalaciones que abastece') || (itemLblNorm.includes('abastece') && !itemLblNorm.includes('quedo') && !itemLblNorm.includes('quedó') && !itemLblNorm.includes('comprobacion')));
                 const isCuadroControlPregunta = !isCheckItem && ((itemLblNorm.includes('cuadro') && (itemLblNorm.includes('control') || itemLblNorm.includes('mando'))) || itemLblNorm.includes('ubicacion del cuadro') || itemLblNorm.includes('ubicacion cuadro'));
                 const isUbicacionCentralPregunta = !isCheckItem && isItemUbicCentral(item);
-                const isAreaCobertura = !isCheckItem && (isItemCobertura(item) || isManifoldRefOUbic || isAbastecePregunta || isCuadroControlPregunta || isUbicacionCentralPregunta);
+                const isUbicacionRecipientesPregunta = !isCheckItem && itemLblNorm.includes('ubicacion') && (itemLblNorm.includes('alojad') || itemLblNorm.includes('almacenad') || itemLblNorm.includes('recipiente') || itemLblNorm.includes('cilindro') || secTitleUpper.includes('RECIPIENTE'));
+                const isAreaCobertura = !isCheckItem && (isItemCobertura(item) || isManifoldRefOUbic || isAbastecePregunta || isCuadroControlPregunta || isUbicacionCentralPregunta || isUbicacionRecipientesPregunta);
 
                 if (isAreaCobertura) {
                   let labelText = (item.label || '').trim().replace(/[\.:\s]+$/, '') + ':';
@@ -3663,13 +3667,16 @@ export const generarActaExtintoresPDF = async (
                     labelPregunta = labelPregunta.trim().replace(/[:\s]+$/, '') + ':';
                   }
                   let val = getMark(rawVal);
-                  const isFechaItem = item.tipoRespuesta === 'fecha' || 
-                                      itemLblNorm.includes('3.1') || 
-                                      itemLblNorm.includes('3.2') || 
-                                      itemLblNorm.includes('fecha de fab') || 
-                                      itemLblNorm.includes('fecha de ret') ||
-                                      itemLblNorm.includes('fecha fab') ||
-                                      itemLblNorm.includes('fecha ret');
+                  const isFechaItem = item.tipoRespuesta === 'fecha' || (
+                    item.tipoRespuesta !== 'texto' && (
+                      itemLblNorm.includes('3.1') || 
+                      itemLblNorm.includes('3.2') || 
+                      itemLblNorm.includes('fecha de fab') || 
+                      itemLblNorm.includes('fecha de ret') ||
+                      itemLblNorm.includes('fecha fab') ||
+                      itemLblNorm.includes('fecha ret')
+                    )
+                  );
                   if (isFechaItem && rawVal && rawVal !== '-' && rawVal !== 'TICK' && rawVal !== 'X') {
                     const formatted = formatMesAnoSlash(rawVal);
                     if (formatted !== '-') val = formatted;
@@ -3683,6 +3690,7 @@ export const generarActaExtintoresPDF = async (
 
               const secTitleUpper = (sec.title || '').toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
               const isManifoldSec = secTitleUpper.includes('MANIFOLD') || secTitleUpper.includes('COLECTOR');
+              const isRecipientesConTabla = !!tableItem && secTitleUpper.includes('RECIPIENTE');
 
               autoTable(doc, {
                 startY: currentY,
@@ -3698,6 +3706,8 @@ export const generarActaExtintoresPDF = async (
                   1: { halign: 'center', cellWidth: 40 }
                 },
                 head: isManifoldSec ? [
+                  [{ content: sec.title, colSpan: 2, styles: { fillColor: [128, 0, 32], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5, halign: 'left', lineWidth: 0.1, lineColor: [128, 0, 32] } }]
+                ] : isRecipientesConTabla ? [
                   [{ content: sec.title, colSpan: 2, styles: { fillColor: [128, 0, 32], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5, halign: 'left', lineWidth: 0.1, lineColor: [128, 0, 32] } }]
                 ] : ((sec.title && (sec.title.trim().toUpperCase() === 'GENERAL' || sec.title.trim().toUpperCase().replace(/^[0-9\.\s]+/, '') === 'GENERAL' || sec.key === 'default_sec')) ? [
                   [{ content: 'REFERENCIA', colSpan: 2, styles: { fillColor: [128, 0, 32], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5, halign: 'left', lineWidth: 0.1, lineColor: [128, 0, 32] } }]
@@ -3725,7 +3735,8 @@ export const generarActaExtintoresPDF = async (
                     const isCheckNorm = isCheckOInspeccion(lblNorm, itemNorm);
                     const isCuadroControlPregunta = !isCheckNorm && ((lblNorm.includes('cuadro') && (lblNorm.includes('control') || lblNorm.includes('mando'))) || lblNorm.includes('ubicacion del cuadro') || lblNorm.includes('ubicacion cuadro'));
                     const isUbicacionCentralPregunta = !isCheckNorm && isItemUbicCentral(itemNorm);
-                    const isAreaCobertura = !isCheckNorm && (isItemCobertura(itemNorm) || data.cell.colSpan === 2 || isCuadroControlPregunta || isUbicacionCentralPregunta);
+                    const isUbicacionRecipientesPregunta = !isCheckNorm && lblNorm.includes('ubicacion') && (lblNorm.includes('alojad') || lblNorm.includes('almacenad') || lblNorm.includes('recipiente') || lblNorm.includes('cilindro') || secTitleUpper.includes('RECIPIENTE'));
+                    const isAreaCobertura = !isCheckNorm && (isItemCobertura(itemNorm) || data.cell.colSpan === 2 || isCuadroControlPregunta || isUbicacionCentralPregunta || isUbicacionRecipientesPregunta);
 
                     if (isAreaCobertura) {
                       data.cell.styles.fillColor = [255, 249, 196]; // amarillo claro #FFF9C4
@@ -3761,7 +3772,7 @@ export const generarActaExtintoresPDF = async (
                     if (data.column.index === 1) {
                       const item = normalItems[data.row.index];
                       const itemLbl = (item?.label || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-                      const isFechaField = item && (item.tipoRespuesta === 'fecha' || itemLbl.includes('3.1') || itemLbl.includes('3.2') || itemLbl.includes('fecha'));
+                      const isFechaField = item && (item.tipoRespuesta === 'fecha' || (item.tipoRespuesta !== 'texto' && (itemLbl.includes('3.1') || itemLbl.includes('3.2') || itemLbl.includes('fecha'))));
                       if (isFechaField) {
                         const cellVal = data.cell.raw !== undefined && data.cell.raw !== null ? data.cell.raw : (data.cell.text ? data.cell.text[0] : '');
                         const formatted = formatMesAnoSlash(cellVal);
@@ -3815,7 +3826,8 @@ export const generarActaExtintoresPDF = async (
                     const isCheckNorm = isCheckOInspeccion(lblNorm, itemNorm);
                     const isCuadroControlPregunta = !isCheckNorm && ((lblNorm.includes('cuadro') && (lblNorm.includes('control') || lblNorm.includes('mando'))) || lblNorm.includes('ubicacion del cuadro') || lblNorm.includes('ubicacion cuadro'));
                     const isUbicacionCentralPregunta = !isCheckNorm && isItemUbicCentral(itemNorm);
-                    const isAreaCobertura = !isCheckNorm && (isItemCobertura(itemNorm) || data.cell.colSpan === 2 || isCuadroControlPregunta || isUbicacionCentralPregunta);
+                    const isUbicacionRecipientesPregunta = !isCheckNorm && lblNorm.includes('ubicacion') && (lblNorm.includes('alojad') || lblNorm.includes('almacenad') || lblNorm.includes('recipiente') || lblNorm.includes('cilindro') || secTitleUpper.includes('RECIPIENTE'));
+                    const isAreaCobertura = !isCheckNorm && (isItemCobertura(itemNorm) || data.cell.colSpan === 2 || isCuadroControlPregunta || isUbicacionCentralPregunta || isUbicacionRecipientesPregunta);
 
                     if (isAreaCobertura) {
                       const { x, y, height } = data.cell;
@@ -3831,8 +3843,8 @@ export const generarActaExtintoresPDF = async (
                           rawVal = eq[itemNorm.key] || (eq as any).cuadroControl || (eq as any).ubicacionCuadro || (eq as any).cuadro || '';
                         } else if (isItemUbicCentral(itemNorm) || lLower.includes('central')) {
                           rawVal = eq[itemNorm.key] || (eq as any).ubicacionCentral || (eq as any).central || eq.ubicacion || '';
-                        } else if (lLower.includes('ubicacion') || lLower.includes('cobertura')) {
-                          rawVal = eq.ubicacion || eq.cobertura || rawVal;
+                        } else if (lblNorm.includes('ubicacion') || lblNorm.includes('cobertura')) {
+                          rawVal = eq[itemNorm.key] || eq.ubicacion || eq.cobertura || rawVal;
                         } else if (lLower.includes('referencia')) {
                           rawVal = eq.referencia || eq.codigo || rawVal;
                         }
@@ -3881,8 +3893,9 @@ export const generarActaExtintoresPDF = async (
               const isPuestoItem = tableItemLblNorm.includes('2.18') || tableItemLblNorm.includes('PUESTO DE CONTROL') || tableItemLblNorm.includes('PUESTOS DE CONTROL') || isSecPuestoControl;
 
               if (normalItems.length > 0) {
-                // Si es Puesto de Control, queda pegada a la tabla anterior (2.17) con solo 2mm de separación
-                currentY += isPuestoItem ? 2 : 6;
+                const isRecipientesTable = tableItemLblNorm.includes('RECIPIENTE') || tableItemLblNorm.includes('BOTELLA') || tableItemLblNorm.includes('DEPOSITO') || secTitleNorm.includes('RECIPIENTE');
+                // Si es Puesto de Control o Tabla de Recipientes con ubicación 3.1 encima, queda pegada con mínima separación
+                currentY += (isPuestoItem || isRecipientesTable) ? 1.5 : 6;
               }
               const tableVal = eq[tableItem.key];
               const isGrafico = tableItem.tipoRespuesta === 'grafico' ||
@@ -6199,8 +6212,8 @@ export const generarCertificadoPDF = async (
   const doc = new jsPDF('p', 'mm', 'a4');
   const pageWidth = doc.internal.pageSize.getWidth(); // 210 mm
   // Para Certificados Oficiales, la empresa mantenedora y logotipos son siempre de ABANFOC
-  const abanfocEmp = cargaDatosEmpresa('ABANFOC S.L.') || cargaDatosEmpresa('ABANFOC') || cargaDatosEmpresa('abanfoc');
-  const empData = normalizarDatosEmpresa(abanfocEmp || 'ABANFOC S.L.');
+  const abanfocEmp = cargaDatosEmpresa('ABANFOC S.L.') || cargaDatosEmpresa('ABANFOC') || cargaDatosEmpresa('abanfoc') || _empresa;
+  const empData = normalizarDatosEmpresa(abanfocEmp || _empresa || 'ABANFOC S.L.');
   const margen = 14;
 
   const tipoCert = parte?.tipoCertificado || 'revision';
@@ -6245,6 +6258,39 @@ export const generarCertificadoPDF = async (
   doc.line(margen, y + 1.5, pageWidth - margen, y + 1.5);
   y += 5;
 
+  // ── FECHA DE EMISIÓN / REVISIÓN ──
+  const formatearFechaCertificado = (val: any): string | null => {
+    if (!val) return null;
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      return `${String(val.getDate()).padStart(2, '0')}/${String(val.getMonth() + 1).padStart(2, '0')}/${val.getFullYear()}`;
+    }
+    if (typeof val !== 'string') return null;
+    const s = val.trim();
+    if (!s || s === '-' || s.toLowerCase() === 'n/a') return null;
+    if (s.includes('T')) {
+      const parsedIso = new Date(s);
+      if (!isNaN(parsedIso.getTime()) && parsedIso.getFullYear() >= 2000) {
+        return `${String(parsedIso.getDate()).padStart(2, '0')}/${String(parsedIso.getMonth() + 1).padStart(2, '0')}/${parsedIso.getFullYear()}`;
+      }
+    }
+    const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+    if (dmy) return `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${dmy[3]}`;
+    const ymd = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
+    if (ymd) return `${ymd[3].padStart(2, '0')}/${ymd[2].padStart(2, '0')}/${ymd[1]}`;
+    const parsed = new Date(s);
+    if (!isNaN(parsed.getTime()) && parsed.getFullYear() >= 2000) {
+      return `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`;
+    }
+    return null;
+  };
+  const fechaFirmaDirecta = formatearFechaCertificado(
+    parte?.fechaFirmaCliente ||
+    parte?.fechaFinalizacion ||
+    (parte?.parteId ? parte?.fechaCreacion : undefined)
+  );
+  const { fechaStr: fechaRevisionFallback } = obtenerUltimaFechaRevision(equiposTodos, undefined, parte?.fechaCreacion || parte?.fecha || parte?.fechaRevision);
+  const fechaRevisionDocCert = fechaFirmaDirecta || fechaRevisionFallback;
+
   // ── DATOS DE LA EMPRESA MANTENEDORA (tarjeta con logo a la derecha) ──
   const empNombre = empData?.nombre || 'ABANFOC S.L.';
   const empCif = empData?.cif || '-';
@@ -6255,7 +6301,7 @@ export const generarCertificadoPDF = async (
   const empMail = empData?.correo || empData?.email || '-';
   const empRasic = empData?.rasic || '-';
 
-  const cardEmpH = 39;
+  const cardEmpH = 45;
   doc.setDrawColor(220, 220, 220);
   doc.setFillColor(250, 251, 252);
   doc.roundedRect(margen, y, pageWidth - margen * 2, cardEmpH, 3, 3, 'FD');
@@ -6294,13 +6340,16 @@ export const generarCertificadoPDF = async (
     doc.setTextColor(40, 40, 40);
     doc.text(item.value, margen + 4 + maxEmpLabelW + 2, ey, { maxWidth: pageWidth - margen * 2 - 80 });
 
-    ey += 4;
+    ey += 4.8;
   });
 
   // Logo a la derecha dentro de la tarjeta (siempre logotipo oficial de Abanfoc)
   try {
-    const logoUrl = empData?.logoUrl || '/logo.png';
-    const logoRaw = await fetchImageToBase64(logoUrl);
+    const logoUrl = empData?.logoUrl || _empresa?.logoUrl || '/logo.png';
+    let logoRaw = await fetchImageToBase64(logoUrl);
+    if (!logoRaw && logoUrl !== '/logo.png') {
+      logoRaw = await fetchImageToBase64('/logo.png');
+    }
     if (logoRaw) {
       const { base64: logoData, format } = await optimizarImagenParaPDF(logoRaw, 800, 0.75);
       const logoProps = doc.getImageProperties(logoData);
@@ -6313,41 +6362,29 @@ export const generarCertificadoPDF = async (
     }
   } catch (e) { console.error("Error loading logo for Certificado PDF:", e); }
 
+  // N.º Mantenimiento, Fecha de emisión y Técnico actuante debajo del logotipo
+  const metaRightX = pageWidth - margen - 74;
+  const metaLines: [string, string][] = [
+    ['N.º Mantenimiento:', parte?.numeroMantenimiento || 'No especificado'],
+    ['Fecha de emisión:', fechaRevisionDocCert],
+    ['Técnico actuante:', tecnicoNombre || 'No asignado'],
+  ];
+  metaLines.forEach(([label, value], idx) => {
+    const my = y + 29 + idx * 4.5;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(80, 80, 80);
+    doc.text(label, metaRightX, my);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(40, 40, 40);
+    doc.text(value, metaRightX + 27, my, { maxWidth: 43 });
+  });
+
   y += cardEmpH + 4;
 
   // ── DATOS DE LA INSTALACIÓN (tarjeta) ──
-  const formatearFechaCertificado = (val: any): string | null => {
-    if (!val) return null;
-    if (val instanceof Date && !isNaN(val.getTime())) {
-      return `${String(val.getDate()).padStart(2, '0')}/${String(val.getMonth() + 1).padStart(2, '0')}/${val.getFullYear()}`;
-    }
-    if (typeof val !== 'string') return null;
-    const s = val.trim();
-    if (!s || s === '-' || s.toLowerCase() === 'n/a') return null;
-    if (s.includes('T')) {
-      const parsedIso = new Date(s);
-      if (!isNaN(parsedIso.getTime()) && parsedIso.getFullYear() >= 2000) {
-        return `${String(parsedIso.getDate()).padStart(2, '0')}/${String(parsedIso.getMonth() + 1).padStart(2, '0')}/${parsedIso.getFullYear()}`;
-      }
-    }
-    const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
-    if (dmy) return `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${dmy[3]}`;
-    const ymd = s.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
-    if (ymd) return `${ymd[3].padStart(2, '0')}/${ymd[2].padStart(2, '0')}/${ymd[1]}`;
-    const parsed = new Date(s);
-    if (!isNaN(parsed.getTime()) && parsed.getFullYear() >= 2000) {
-      return `${String(parsed.getDate()).padStart(2, '0')}/${String(parsed.getMonth() + 1).padStart(2, '0')}/${parsed.getFullYear()}`;
-    }
-    return null;
-  };
-  const fechaFirmaDirecta = formatearFechaCertificado(
-    parte?.fechaFirmaCliente ||
-    parte?.fechaFinalizacion ||
-    (parte?.parteId ? parte?.fechaCreacion : undefined)
-  );
-  const { fechaStr: fechaRevisionFallback } = obtenerUltimaFechaRevision(equiposTodos, undefined, parte?.fechaCreacion || parte?.fecha || parte?.fechaRevision);
-  const fechaRevisionDocCert = fechaFirmaDirecta || fechaRevisionFallback;
-  const cardInstalacionH = 32;
+  const cardInstalacionH = 37;
   doc.setDrawColor(220, 220, 220);
   doc.setFillColor(250, 251, 252);
   doc.roundedRect(margen, y, pageWidth - margen * 2, cardInstalacionH, 3, 3, 'FD');
@@ -6362,7 +6399,6 @@ export const generarCertificadoPDF = async (
   doc.setTextColor(80, 80, 80);
 
   const colA = margen + 4;
-  const colB = pageWidth / 2 + 5;
   const rowH = 5;
 
   const datosInstalacion: [string, string][] = [
@@ -6371,28 +6407,25 @@ export const generarCertificadoPDF = async (
     ['Dirección:', centro?.direccion || 'No especificada'],
     ['Población:', centro?.poblacion || 'No especificada'],
     ['Provincia:', centro?.provincia || 'No especificada'],
-    ['N.º Mantenimiento:', parte?.numeroMantenimiento || 'No especificado'],
-    ['Fecha de emisión:', fechaRevisionDocCert],
-    ['Técnico actuante:', tecnicoNombre || 'No asignado'],
   ];
 
   datosInstalacion.forEach(([label, value], i) => {
-    const col = i < 4 ? colA : colB;
-    const ry = y + 11 + (i % 4) * rowH;
+    const isColA = true;
+    const ry = y + 11 + i * rowH;
     
     // Etiqueta (pregunta) en fuente normal
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(80, 80, 80);
-    doc.text(label, col, ry);
+    doc.text(label, colA, ry);
 
-    // Respuesta (valor) en negrita (columna izquierda desplazada 8 puntos a la izquierda: de 28 a 20)
-    const offsetVal = i < 4 ? 20 : 28;
-    const maxValW = i < 4 ? 68 : 54;
+    // Respuesta (valor) en negrita
+    const offsetVal = isColA ? 20 : 28;
+    const maxValW = pageWidth - margen * 2 - 28;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(40, 40, 40);
-    doc.text(value, col + offsetVal, ry, { maxWidth: maxValW });
+    doc.text(value, colA + offsetVal, ry, { maxWidth: maxValW });
   });
 
   y += cardInstalacionH + 4;
@@ -6743,7 +6776,11 @@ export const generarCertificadoPDF = async (
   // ── FIRMAS (Certificado: El Técnico Titulado y Técnico mantenedor) ──
   const firmaTecnicoFinal = _firmaTecnico || parte?.firmaTecnico;
   const firmaIngenieroBase64 = await fetchImageToBase64(empData?.ingenieroFirmaUrl || empData?.firmaIngenieroBase64 || empData?.firmaUrl);
-  if (firmaIngenieroBase64 || firmaTecnicoFinal) {
+  if (y + 42 > 275) {
+    doc.addPage();
+    y = 20;
+  }
+  {
     const firmasY = y;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
@@ -6769,8 +6806,8 @@ export const generarCertificadoPDF = async (
 
     const boxW = 75;
     const boxH = 26;
-    const box1X = 22;
-    const box2X = 113;
+    const box1X = margen;
+    const box2X = pageWidth - margen - boxW;
     
     // 1. Firma Ingeniero / Técnico Titulado
     doc.text('El Técnico Titulado', box1X, firmasY);

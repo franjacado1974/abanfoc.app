@@ -2009,6 +2009,7 @@ export interface Certificado {
   _docId?: string;
   clienteId: string;
   centroId: string;
+  centroNombreLibre?: string;
   empresaId: string;
   parteId: string;
   numeroMantenimiento: string;
@@ -2084,6 +2085,7 @@ export function subscribeCertificados(callback: (certificados: Certificado[]) =>
           id: data.id || d.id,
           clienteId: data.clienteId || '',
           centroId: data.centroId || '',
+          centroNombreLibre: data.centroNombreLibre || '',
           empresaId: data.empresaId || '',
           parteId: data.parteId || '',
           numeroMantenimiento: data.numeroMantenimiento || '',
@@ -3027,6 +3029,60 @@ export async function saveLoaderConfig(config: { imagenUrl?: string; escala?: nu
     }
   } catch (e) {
     console.error('saveLoaderConfig error:', e);
+    throw e;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONFIGURACIÓN DE FIRMAS DE USUARIOS - Firestore CRUD
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface FirmaConfig {
+  id: string;
+  _docId?: string;
+  usuario: string;
+  firmaUrl: string;
+  createdAt?: string;
+}
+
+export function subscribeFirmasConfig(callback: (firmas: FirmaConfig[]) => void) {
+  try {
+    const col = collection(db, 'configuracion_firmas');
+    return onSnapshot(col, (snap) => {
+      const list = snap.docs.map(d => ({ _docId: d.id, id: d.id, ...(d.data() as any) })) as FirmaConfig[];
+      list.sort((a, b) => (a.usuario || '').localeCompare(b.usuario || '', 'es', { sensitivity: 'base' }));
+      callback(list);
+    }, (err) => {
+      console.error('subscribeFirmasConfig error:', err);
+      callback([]);
+    });
+  } catch (e) {
+    console.error('subscribeFirmasConfig error:', e);
+    return () => {};
+  }
+}
+
+export async function addFirmaConfig(firma: Omit<FirmaConfig, 'id'>) {
+  try {
+    const col = collection(db, 'configuracion_firmas');
+    const data = {
+      usuario: firma.usuario,
+      firmaUrl: firma.firmaUrl,
+      createdAt: firma.createdAt || new Date().toISOString()
+    };
+    const ref = await addDoc(col, data);
+    return { _docId: ref.id, id: ref.id, ...data };
+  } catch (e) {
+    console.error('addFirmaConfig error:', e);
+    throw e;
+  }
+}
+
+export async function deleteFirmaConfig(docId: string) {
+  try {
+    await deleteDoc(doc(db, 'configuracion_firmas', docId));
+  } catch (e) {
+    console.error('deleteFirmaConfig error:', e);
     throw e;
   }
 }
