@@ -89,7 +89,7 @@ export default function Loader() {
     <div
       className="fixed inset-0 z-[9999] flex flex-col items-center justify-center overflow-hidden select-none px-6"
       style={{
-        background: 'radial-gradient(circle at 50% 45%, #2b73c9 0%, #1d57a6 55%, #133c78 100%)'
+        background: '#000000'
       }}
     >
       {tieneFondoPersonalizado && (
@@ -114,7 +114,7 @@ export default function Loader() {
         )}
 
         {/* Barra de carga segmentada */}
-        <div className="w-full max-w-sm rounded-full border-2 border-white p-1.5 bg-blue-950/20 shadow-[0_6px_25px_rgba(0,0,0,0.25)]">
+        <div className="w-full max-w-sm rounded-full border-2 border-red-600/90 p-1.5 bg-black shadow-[0_6px_25px_rgba(220,38,38,0.2)]">
           <div className="grid grid-cols-18 gap-1 items-center">
             {Array.from({ length: totalSegmentos }).map((_, idx) => {
               const activo = idx < segmentoActivo;
@@ -122,7 +122,7 @@ export default function Loader() {
                 <div
                   key={idx}
                   className={`h-7 sm:h-8 rounded-[3px] transition-colors duration-100 ${
-                    activo ? 'bg-white shadow-[0_0_8px_rgba(255,255,255,0.45)]' : 'bg-blue-900/50'
+                    activo ? 'bg-red-600 shadow-[0_0_10px_rgba(220,38,38,0.75)]' : 'bg-zinc-900'
                   }`}
                 />
               );

@@ -2158,7 +2158,7 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
   - `partesDelTecnico` muestra todos los partes con `p.estado !== 'Cerrado'` a cualquier operario con rol de técnico sin filtrar por técnico asignado.
 - **Botón Atrás Azul, Loader Segmentado de 3 Segundos y Controles ON/OFF (`src/App.tsx`, `src/components/Loader.tsx`, `src/Ajustes.tsx`, `src/firebase.tsx`, `src/main.tsx`)**:
   - En `App.tsx` (login y control horario), el botón de retroceso usa círculo azul con flecha blanca y texto `Atrás`.
-  - En `Loader.tsx`, barra segmentada de **3 segundos** (`duration = 3000`, `0%` a `100%` sin bucle), porcentaje visible y texto `Cargando información y entorno de Salamandra`.
+  - En `Loader.tsx`, fondo negro (`#000000`), barra segmentada roja (`bg-red-600`) de **3 segundos** (`duration = 3000`, `0%` a `100%` sin bucle), porcentaje visible y texto `Cargando información y entorno de Salamandra`.
   - En `Ajustes.tsx` (`view === 'loader_image'`), `firebase.tsx`, `Loader.tsx`, `App.tsx` y `main.tsx`, cada una de las 3 tarjetas dispone de su interruptor **ON / OFF** (`loaderEnabled`, `fondoLoginEnabled`, `fondoLoaderEnabled`).
 
 ---

@@ -3291,8 +3291,8 @@ if (fs.existsSync(pdfGenPath)) {
   }
   if (fs.existsSync(loaderPath161)) {
     const ld163 = fs.readFileSync(loaderPath161, 'utf8');
-    if (!ld163.includes('Cargando información y entorno de Salamandra') || !ld163.includes('duration = 3000') || !ld163.includes('loaderEnabled')) {
-      errors.push('CRÍTICO: Loader.tsx debe mantener barra segmentada de 3s (0-100%), texto oficial y soporte loaderEnabled/loaderBgEnabled (REGLA 163).');
+    if (!ld163.includes('Cargando información y entorno de Salamandra') || !ld163.includes('duration = 3000') || !ld163.includes('loaderEnabled') || !ld163.includes('#000000') || !ld163.includes('bg-red-600')) {
+      errors.push('CRÍTICO: Loader.tsx debe mantener fondo negro (#000000), barra segmentada roja (bg-red-600) de 3s (0-100%), texto oficial y soporte loaderEnabled/loaderBgEnabled (REGLA 163).');
     }
   }
   if (fs.existsSync(ajustesPath161)) {
