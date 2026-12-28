@@ -3,17 +3,18 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Search, X, Plus, Clock, CheckCircle, FileText, Trash2, Edit, Save,
   ChevronDown, ArrowLeft, Wrench, HardHat, ReceiptText, Gauge,
-  ArrowUp, ArrowDown, ArrowUpDown, Calendar, Building2
+  ArrowUp, ArrowDown, ArrowUpDown, Calendar, Building2, Package
 } from 'lucide-react';
 import { HandOptionsIcon } from './components/HandOptionsIcon';
 import { 
   subscribePedidos, addPedido, updatePedido, deletePedido, 
   subscribeClientes, subscribeCentros, subscribePresupuestos,
   subscribeEmpresas, subscribeTecnicos, subscribeAlbaranes,
+  subscribeArticulos, subscribeTrabajos,
   addReparacion, addInstalacion,
   obtenerSiguienteNumeroPedido, extraerSufijoSecuencia, obtenerEmpresaPorDefecto,
   type Pedido, type Presupuesto, type Cliente, type Centro,
-  type Empresa, type Tecnico, type Albaran,
+  type Empresa, type Tecnico, type Albaran, type Articulo, type TrabajoConfig,
   type ReparacionItem, type InstalacionItem
 } from './firebase';
 import { generarPresupuestoPDF } from './pdfGenerator';
@@ -68,6 +69,13 @@ export default function Pedidos() {
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [limitePedidos, setLimitePedidos] = useState<number | 'todos'>(10);
   const [accionesModalItem, setAccionesModalItem] = useState<Pedido | null>(null);
+  const [articulos, setArticulos] = useState<Articulo[]>([]);
+  const [servicios, setServicios] = useState<Articulo[]>([]);
+  const [trabajosConfig, setTrabajosConfig] = useState<TrabajoConfig[]>(() => {
+    try { return JSON.parse(localStorage.getItem('firecheck_db_trabajos') || '[]'); } catch { return []; }
+  });
+  const [showCatalogo, setShowCatalogo] = useState<'articulo' | 'servicio' | null>(null);
+  const [catalogoSearch, setCatalogoSearch] = useState('');
 
   const handleSort = (field: 'referencia' | 'fecha' | 'estado') => {
     if (sortField === field) {
@@ -102,6 +110,20 @@ export default function Pedidos() {
     const unsubEmpresas = subscribeEmpresas(setEmpresas);
     const unsubTecnicos = subscribeTecnicos(setTecnicos);
     const unsubAlbaranes = subscribeAlbaranes(setAlbaranes);
+    const unsubArticulos = subscribeArticulos(items => {
+      try {
+        const arr = Array.isArray(items) ? items : [];
+        setArticulos(arr.filter(a => a && (a as any).revisable !== false));
+        setServicios(arr.filter(a => a && ((a as any).revisable === false || (a as any).revisable === undefined)));
+      } catch {
+        setArticulos([]);
+        setServicios([]);
+      }
+    });
+    const unsubTrabajos = subscribeTrabajos((firebaseTrabajos) => {
+      setTrabajosConfig(firebaseTrabajos);
+      try { localStorage.setItem('firecheck_db_trabajos', JSON.stringify(firebaseTrabajos)); } catch {}
+    });
     return () => { 
       unsubPedidos(); 
       unsubClientes(); 
@@ -110,6 +132,8 @@ export default function Pedidos() {
       unsubEmpresas();
       unsubTecnicos();
       unsubAlbaranes();
+      unsubArticulos();
+      unsubTrabajos();
     };
   }, []);
 
@@ -227,6 +251,37 @@ export default function Pedidos() {
       notas: '',
     });
     setView('form');
+  };
+
+  const filteredCatalogoItems = useMemo(() => {
+    const items = showCatalogo === 'articulo' ? articulos : servicios;
+    const term = catalogoSearch.trim().toLowerCase();
+    if (!term) return items;
+    return items.filter(it =>
+      (it.nombre || '').toLowerCase().includes(term) ||
+      (it.codigo || '').toLowerCase().includes(term) ||
+      (it.familia || '').toLowerCase().includes(term) ||
+      ((it as any).descripcion || '').toLowerCase().includes(term)
+    );
+  }, [showCatalogo, articulos, servicios, catalogoSearch]);
+
+  const handleAddFromCatalogo = (item: Articulo) => {
+    const precio = Number(item.precioVenta || 0);
+    setForm(prev => ({
+      ...prev,
+      items: [
+        ...prev.items,
+        {
+          cantidad: 1,
+          concepto: '',
+          descripcion: item.nombre || '',
+          precioUnidad: precio,
+          subtotal: precio,
+        }
+      ]
+    }));
+    setShowCatalogo(null);
+    setCatalogoSearch('');
   };
 
   const handleCrearDesdePresupuesto = (p: Presupuesto) => {
@@ -1277,9 +1332,31 @@ export default function Pedidos() {
             )}
 
             <div>
-              <div className="flex items-center justify-between mb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <label className="text-xs font-bold text-zinc-500 uppercase">Líneas de trabajo</label>
-                <button type="button" onClick={addItem} className="text-xs font-bold text-red-650 hover:underline flex items-center gap-1"><Plus className="w-3 h-3" /> Añadir</button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setCatalogoSearch(''); setShowCatalogo('articulo'); }}
+                    className="text-xs font-bold text-orange-600 bg-orange-50 hover:bg-orange-100 border border-orange-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Package className="w-3.5 h-3.5" /> Artículo catálogo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setCatalogoSearch(''); setShowCatalogo('servicio'); }}
+                    className="text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Wrench className="w-3.5 h-3.5" /> Servicio
+                  </button>
+                  <button
+                    type="button"
+                    onClick={addItem}
+                    className="text-xs font-bold text-zinc-700 bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 px-3 py-1.5 rounded-xl flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Línea manual
+                  </button>
+                </div>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
@@ -1297,7 +1374,29 @@ export default function Pedidos() {
                     {form.items.map((item, index) => (
                       <tr key={index} className="group">
                         <td className="p-1"><input type="number" min="1" value={item.cantidad} onChange={e => updateItem(index, 'cantidad', parseInt(e.target.value))} className="w-full bg-transparent border-b border-transparent group-hover:border-zinc-200 outline-none p-1 text-center" /></td>
-                        <td className="p-1"><input type="text" value={item.concepto} onChange={e => updateItem(index, 'concepto', e.target.value)} className="w-full bg-transparent border-b border-transparent group-hover:border-zinc-200 outline-none p-1" /></td>
+                        <td className="p-1">
+                          <select
+                            value={item.concepto}
+                            onChange={e => updateItem(index, 'concepto', e.target.value)}
+                            className="w-full bg-transparent border-b border-transparent group-hover:border-zinc-200 outline-none p-1"
+                          >
+                            <option value="">Seleccionar concepto...</option>
+                            {item.concepto && !trabajosConfig.some(tc => tc.opciones.includes(item.concepto)) && !['Nuevo', 'Revisión', 'Reparación', 'Instalación', 'Suministro', 'Visita técnica', '*Desplazamientos'].includes(item.concepto) && (
+                              <option value={item.concepto}>{item.concepto}</option>
+                            )}
+                            {trabajosConfig.length > 0 ? (
+                              trabajosConfig.map(tc => (
+                                <optgroup key={tc.id} label={tc.id}>
+                                  {tc.opciones.map(opt => <option key={`${tc.id}-${opt}`} value={opt}>{opt}</option>)}
+                                </optgroup>
+                              ))
+                            ) : (
+                              ['Nuevo', 'Revisión', 'Reparación', 'Instalación', 'Suministro', 'Visita técnica', '*Desplazamientos'].map(opt => (
+                                <option key={opt} value={opt}>{opt}</option>
+                              ))
+                            )}
+                          </select>
+                        </td>
                         <td className="p-1"><input type="text" value={item.descripcion} onChange={e => updateItem(index, 'descripcion', e.target.value)} className="w-full bg-transparent border-b border-transparent group-hover:border-zinc-200 outline-none p-1" /></td>
                         <td className="p-1"><input type="number" step="0.01" min="0" value={item.precioUnidad} onChange={e => updateItem(index, 'precioUnidad', parseFloat(e.target.value))} className="w-full bg-transparent border-b border-transparent group-hover:border-zinc-200 outline-none p-1 text-right" /></td>
                         <td className="px-3 py-2 text-right font-bold text-zinc-800">{formatMoneda(item.subtotal)}</td>
@@ -1325,6 +1424,107 @@ export default function Pedidos() {
           </div>
         </div>
       </div>
+
+      {/* MODAL CATÁLOGO DE ARTÍCULOS Y SERVICIOS */}
+      {showCatalogo && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[110] flex items-center justify-center p-3 sm:p-6">
+          <div className="bg-white rounded-3xl w-full max-w-5xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh] animate-in fade-in zoom-in-95 duration-200">
+            <div className="px-6 py-4 border-b border-zinc-100 flex items-center justify-between bg-gradient-to-r from-orange-50/50 via-white to-white shrink-0">
+              <div className="flex items-center gap-3">
+                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shadow-2xs ${showCatalogo === 'articulo' ? 'bg-orange-100 text-orange-600' : 'bg-red-100 text-red-600'}`}>
+                  {showCatalogo === 'articulo' ? <Package className="w-5 h-5 text-orange-600" /> : <Wrench className="w-5 h-5 text-red-600" />}
+                </div>
+                <div>
+                  <h2 className="text-lg font-black text-zinc-900 leading-tight">
+                    {showCatalogo === 'articulo' ? 'Catálogo de Artículos' : 'Catálogo de Servicios'}
+                  </h2>
+                  <p className="text-xs text-zinc-500 font-medium mt-0.5">
+                    {filteredCatalogoItems.length} {showCatalogo === 'articulo' ? 'artículos disponibles' : 'servicios disponibles'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setShowCatalogo(null); setCatalogoSearch(''); }}
+                className="p-2 text-zinc-400 hover:text-black hover:bg-zinc-100 rounded-xl transition-colors cursor-pointer"
+                title="Cerrar ventana"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="px-6 py-3 border-b border-zinc-100 bg-zinc-50/60 shrink-0">
+              <div className="relative">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
+                <input
+                  type="text"
+                  value={catalogoSearch}
+                  onChange={(e) => setCatalogoSearch(e.target.value)}
+                  placeholder="Buscar por nombre, código o familia..."
+                  className="w-full pl-10 pr-9 py-2.5 bg-white border border-zinc-200 rounded-2xl text-sm text-zinc-800 placeholder-zinc-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-all shadow-2xs"
+                  autoFocus
+                />
+                {catalogoSearch && (
+                  <button type="button" onClick={() => setCatalogoSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-600 cursor-pointer">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-3 flex-1 bg-zinc-50/30">
+              {(showCatalogo === 'articulo' ? articulos : servicios).length === 0 ? (
+                <div className="py-12 text-center">
+                  <Package className="w-12 h-12 text-zinc-300 mx-auto mb-2" />
+                  <p className="text-sm font-bold text-zinc-600">No hay {showCatalogo === 'articulo' ? 'artículos' : 'servicios'} disponibles en el catálogo</p>
+                </div>
+              ) : filteredCatalogoItems.length === 0 ? (
+                <div className="py-12 text-center">
+                  <Search className="w-12 h-12 text-zinc-300 mx-auto mb-2" />
+                  <p className="text-sm font-bold text-zinc-600">No se encontraron resultados para "{catalogoSearch}"</p>
+                </div>
+              ) : (
+                filteredCatalogoItems.map(item => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleAddFromCatalogo(item)}
+                    className="w-full flex items-center gap-4 p-3.5 sm:p-4 bg-white border border-zinc-200/90 hover:border-orange-400 hover:bg-orange-50/20 rounded-2xl transition-all text-left shadow-2xs hover:shadow-md group cursor-pointer"
+                  >
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-center shrink-0 overflow-hidden p-1">
+                      {item.fotoUrl ? (
+                        <img
+                          src={item.fotoUrl}
+                          alt={item.nombre}
+                          className="w-full h-full object-contain rounded-lg group-hover:scale-105 transition-transform"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-zinc-300">
+                          {showCatalogo === 'articulo' ? <Package className="w-6 h-6" /> : <Wrench className="w-6 h-6" />}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-sm text-zinc-900">{item.nombre}</span>
+                        {item.codigo && <span className="text-[11px] font-mono bg-zinc-100 text-zinc-600 px-2 py-0.5 rounded-md">{item.codigo}</span>}
+                        {item.familia && <span className="text-[11px] bg-orange-50 text-orange-700 px-2 py-0.5 rounded-md font-semibold">{item.familia}</span>}
+                      </div>
+                      {(item as any).descripcion && (
+                        <p className="text-xs text-zinc-500 mt-1 line-clamp-2">{(item as any).descripcion}</p>
+                      )}
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className="text-sm font-black text-zinc-900">{formatMoneda(Number(item.precioVenta || 0))}</span>
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

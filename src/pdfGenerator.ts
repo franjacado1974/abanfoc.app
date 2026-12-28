@@ -2043,7 +2043,7 @@ export const generarActaExtintoresPDF = async (
             if (rawUbicTexto) {
               let clean = rawUbicTexto.replace(/^\s*\(\s*/, '').replace(/\s*\)\s*$/, '').trim();
               if (clean.length > 0) {
-                clean = clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
+                clean = (clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase()).replace(/\brf\b/gi, 'RF');
                 infoTexto = `(${clean})`;
               }
             }
@@ -5267,7 +5267,7 @@ export const generarActaExtintoresPDF = async (
       // Después el resto
       if (familyOrType.includes('ABASTECIMIENTO') || familyOrType.includes('SALA DE BOMBAS')) return 50;
       if (familyOrType.includes('JOCKEY')) return 51;
-      if (familyOrType.includes('ELECTRICA')) return 52;
+      if (familyOrType.includes('ELECTRICA') || familyOrType.includes('ELECTROBOMBA')) return 52;
       if (familyOrType.includes('GASOIL') || familyOrType.includes('DIESEL') || familyOrType.includes('MOTOBOMBA')) return 53;
       if (familyOrType.includes('ROCIADOR') || familyOrType.includes('SPRINKLER')) return 60;
       if (familyOrType.includes('DETECCI') && !familyOrType.includes('MONOXIDO') && !familyOrType.includes('ASPIRACI')) return 70;
@@ -5983,11 +5983,30 @@ export const generarAlbaranPDF = async (
       return d.includes('cuota') || c.includes('cuota') || d.includes('revisión sistemas') || d.includes('revision sistemas');
     };
 
-    const itemsLimpios = items.filter(item => !esLineaCuotaGen(item));
+    const getOrdenBombaAlbaran = (it: any): number | null => {
+      const txt = `${it?.descripcion || ''} ${it?.concepto || ''} ${it?.nombre || ''} ${it?.tipo || ''} ${it?.familia || ''}`.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      if (txt.includes('ABASTECIMIENTO') || txt.includes('SALA DE BOMBAS')) return 1;
+      if (txt.includes('JOCKEY')) return 2;
+      if (txt.includes('ELECTRICA') || txt.includes('ELECTROBOMBA')) return 3;
+      if (txt.includes('DIESEL') || txt.includes('GASOIL') || txt.includes('MOTOBOMBA')) return 4;
+      return null;
+    };
+
+    const itemsFiltrados = items.filter(item => !esLineaCuotaGen(item));
+    const firstPumpIdx = itemsFiltrados.findIndex(it => getOrdenBombaAlbaran(it) !== null);
+    let itemsLimpios = itemsFiltrados;
+    if (firstPumpIdx !== -1) {
+      const itemsBombas = itemsFiltrados
+        .filter(it => getOrdenBombaAlbaran(it) !== null)
+        .sort((a, b) => (getOrdenBombaAlbaran(a) || 99) - (getOrdenBombaAlbaran(b) || 99));
+      const beforePump = itemsFiltrados.slice(0, firstPumpIdx);
+      const afterPump = itemsFiltrados.slice(firstPumpIdx).filter(it => getOrdenBombaAlbaran(it) === null);
+      itemsLimpios = [...beforePump, ...itemsBombas, ...afterPump];
+    }
 
     tableData = itemsLimpios.map(item => {
       const desc = (item.descripcion || '').trim();
-      const formattedDesc = desc ? desc.charAt(0).toUpperCase() + desc.slice(1).toLowerCase() : '';
+      const formattedDesc = desc ? (desc.charAt(0).toUpperCase() + desc.slice(1).toLowerCase()).replace(/\brf\b/gi, 'RF') : '';
       const dtoVal = Number((item as any).descuento) || 0;
       const dtoStr = dtoVal > 0 ? `${dtoVal}%` : '0%';
       return [
@@ -6032,7 +6051,28 @@ export const generarAlbaranPDF = async (
     const per = periodicidad || 'Revisión';
     const conceptoStr = per.toLowerCase().includes('revisión') || per.toLowerCase().includes('revision') ? per : `Revisión ${per}`;
 
-    tableData = Object.values(conteoPorSistema).map((sys) => {
+    const getOrdenBombaSistema = (nombre: string): number | null => {
+      const u = (nombre || '').toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      if (u.includes('ABASTECIMIENTO') || u.includes('SALA DE BOMBAS')) return 1;
+      if (u.includes('JOCKEY')) return 2;
+      if (u.includes('ELECTRICA') || u.includes('ELECTROBOMBA')) return 3;
+      if (u.includes('DIESEL') || u.includes('GASOIL') || u.includes('MOTOBOMBA')) return 4;
+      return null;
+    };
+
+    const rawSistemasAlb = Object.values(conteoPorSistema);
+    const firstPumpAlbIdx = rawSistemasAlb.findIndex(sys => getOrdenBombaSistema(sys.nombre) !== null);
+    let sistemasOrdenadosAlb = rawSistemasAlb;
+    if (firstPumpAlbIdx !== -1) {
+      const listBombasAlb = rawSistemasAlb
+        .filter(sys => getOrdenBombaSistema(sys.nombre) !== null)
+        .sort((a, b) => (getOrdenBombaSistema(a.nombre) || 99) - (getOrdenBombaSistema(b.nombre) || 99));
+      const beforeAlb = rawSistemasAlb.slice(0, firstPumpAlbIdx);
+      const afterAlb = rawSistemasAlb.slice(firstPumpAlbIdx).filter(sys => getOrdenBombaSistema(sys.nombre) === null);
+      sistemasOrdenadosAlb = [...beforeAlb, ...listBombasAlb, ...afterAlb];
+    }
+
+    tableData = sistemasOrdenadosAlb.map((sys) => {
       const desc = (sys.nombre || '').trim();
       const sNorm = desc.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
       const isRociador = sNorm.includes('ROCIADOR') || sNorm.includes('SPRINKLER') || (sNorm.includes('PUESTO') && sNorm.includes('CONTROL'));
@@ -6291,7 +6331,7 @@ export const generarCertificadoPDF = async (
   const { fechaStr: fechaRevisionFallback } = obtenerUltimaFechaRevision(equiposTodos, undefined, parte?.fechaCreacion || parte?.fecha || parte?.fechaRevision);
   const fechaRevisionDocCert = fechaFirmaDirecta || fechaRevisionFallback;
 
-  // ── DATOS DE LA EMPRESA MANTENEDORA (tarjeta con logo a la derecha) ──
+  // ── DATOS DE LA EMPRESA MANTENEDORA (título + línea + contenido sin cajetín) ──
   const empNombre = empData?.nombre || 'ABANFOC S.L.';
   const empCif = empData?.cif || '-';
   const empDir = empData?.direccion || '-';
@@ -6301,15 +6341,14 @@ export const generarCertificadoPDF = async (
   const empMail = empData?.correo || empData?.email || '-';
   const empRasic = empData?.rasic || '-';
 
-  const cardEmpH = 45;
-  doc.setDrawColor(220, 220, 220);
-  doc.setFillColor(250, 251, 252);
-  doc.roundedRect(margen, y, pageWidth - margen * 2, cardEmpH, 3, 3, 'FD');
-
-  doc.setFont('helvetica', 'bold');
+  doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.setTextColor(60, 60, 60);
-  doc.text('EMPRESA MANTENEDORA', margen + 4, y + 6);
+  doc.setTextColor(115, 115, 115);
+  doc.text('EMPRESA MANTENEDORA', margen, y + 4);
+
+  doc.setDrawColor(210, 210, 210);
+  doc.setLineWidth(0.3);
+  doc.line(margen, y + 5.8, pageWidth - margen, y + 5.8);
 
   const empLines = [
     { label: 'Empresa:', value: empNombre },
@@ -6326,24 +6365,24 @@ export const generarCertificadoPDF = async (
   doc.setFontSize(7.5);
   const maxEmpLabelW = Math.max(...empLines.map(item => doc.getTextWidth(item.label)));
 
-  let ey = y + 11;
+  let ey = y + 10;
   empLines.forEach(item => {
     // 1. Dibujar Label en Regular/Normal
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(80, 80, 80);
-    doc.text(item.label, margen + 4, ey);
+    doc.text(item.label, margen, ey);
 
-    // 2. Dibujar Value en Bold alineado a la derecha
+    // 2. Dibujar Value en Bold alineado
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(40, 40, 40);
-    doc.text(item.value, margen + 4 + maxEmpLabelW + 2, ey, { maxWidth: pageWidth - margen * 2 - 80 });
+    doc.text(item.value, margen + maxEmpLabelW + 2, ey, { maxWidth: pageWidth - margen * 2 - 80 });
 
-    ey += 4.8;
+    ey += 4.3;
   });
 
-  // Logo a la derecha dentro de la tarjeta (siempre logotipo oficial de Abanfoc)
+  // Logo a la derecha (siempre logotipo oficial de Abanfoc)
   try {
     const logoUrl = empData?.logoUrl || _empresa?.logoUrl || '/logo.png';
     let logoRaw = await fetchImageToBase64(logoUrl);
@@ -6353,24 +6392,24 @@ export const generarCertificadoPDF = async (
     if (logoRaw) {
       const { base64: logoData, format } = await optimizarImagenParaPDF(logoRaw, 800, 0.75);
       const logoProps = doc.getImageProperties(logoData);
-      const maxLogoWidth = 70;
-      const maxLogoHeight = 15;
+      const maxLogoWidth = 68;
+      const maxLogoHeight = 14;
       const logoRatio = logoProps.width / logoProps.height;
       const logoWidth = Math.min(maxLogoWidth, maxLogoHeight * logoRatio);
       const logoHeight = logoWidth / logoRatio;
-      doc.addImage(logoData, format, pageWidth - margen - 4 - logoWidth, y + 6, logoWidth, logoHeight);
+      doc.addImage(logoData, format, pageWidth - margen - logoWidth, y + 7.5, logoWidth, logoHeight);
     }
   } catch (e) { console.error("Error loading logo for Certificado PDF:", e); }
 
   // N.º Mantenimiento, Fecha de emisión y Técnico actuante debajo del logotipo
-  const metaRightX = pageWidth - margen - 74;
+  const metaRightX = pageWidth - margen - 70;
   const metaLines: [string, string][] = [
-    ['N.º Mantenimiento:', parte?.numeroMantenimiento || 'No especificado'],
+    ['N.º de certificado:', parte?.numeroMantenimiento || 'No especificado'],
     ['Fecha de emisión:', fechaRevisionDocCert],
     ['Técnico actuante:', tecnicoNombre || 'No asignado'],
   ];
   metaLines.forEach(([label, value], idx) => {
-    const my = y + 29 + idx * 4.5;
+    const my = y + 30 + idx * 4.2;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(80, 80, 80);
@@ -6381,25 +6420,24 @@ export const generarCertificadoPDF = async (
     doc.text(value, metaRightX + 27, my, { maxWidth: 43 });
   });
 
-  y += cardEmpH + 4;
+  y += 42.5;
 
-  // ── DATOS DE LA INSTALACIÓN (tarjeta) ──
-  const cardInstalacionH = 37;
-  doc.setDrawColor(220, 220, 220);
-  doc.setFillColor(250, 251, 252);
-  doc.roundedRect(margen, y, pageWidth - margen * 2, cardInstalacionH, 3, 3, 'FD');
-
-  doc.setFont('helvetica', 'bold');
+  // ── DATOS DE LA INSTALACIÓN (título + línea + contenido sin cajetín) ──
+  doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.setTextColor(60, 60, 60);
-  doc.text('DATOS DE LA INSTALACIÓN', margen + 4, y + 6);
+  doc.setTextColor(115, 115, 115);
+  doc.text('DATOS DE LA INSTALACIÓN', margen, y + 4);
+
+  doc.setDrawColor(210, 210, 210);
+  doc.setLineWidth(0.3);
+  doc.line(margen, y + 5.8, pageWidth - margen, y + 5.8);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(80, 80, 80);
 
-  const colA = margen + 4;
-  const rowH = 5;
+  const colA = margen;
+  const rowH = 4.3;
 
   const datosInstalacion: [string, string][] = [
     ['Cliente:', cliente?.nombre || 'No especificado'],
@@ -6411,7 +6449,7 @@ export const generarCertificadoPDF = async (
 
   datosInstalacion.forEach(([label, value], i) => {
     const isColA = true;
-    const ry = y + 11 + i * rowH;
+    const ry = y + 10 + i * rowH;
     
     // Etiqueta (pregunta) en fuente normal
     doc.setFont('helvetica', 'normal');
@@ -6421,14 +6459,14 @@ export const generarCertificadoPDF = async (
 
     // Respuesta (valor) en negrita
     const offsetVal = isColA ? 20 : 28;
-    const maxValW = pageWidth - margen * 2 - 28;
+    const maxValW = pageWidth - margen * 2 - 22;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(40, 40, 40);
     doc.text(value, colA + offsetVal, ry, { maxWidth: maxValW });
   });
 
-  y += cardInstalacionH + 4;
+  y += 30.5;
 
   // ── SISTEMAS Y EQUIPOS REVISADOS ──
   if (sistemas && sistemas.length > 0 && equiposTodos && equiposTodos.length > 0) {
@@ -6507,7 +6545,7 @@ export const generarCertificadoPDF = async (
         if (u.includes('ARQUETA') || u.includes('ACOMETIDA')) return 45;
         if (u.includes('ABASTECIMIENTO') || u.includes('SALA DE BOMBAS')) return 50;
         if (u.includes('JOCKEY')) return 51;
-        if (u.includes('ELECTRICA')) return 52;
+        if (u.includes('ELECTRICA') || u.includes('ELECTROBOMBA')) return 52;
         if (u.includes('GASOIL') || u.includes('DIESEL') || u.includes('MOTOBOMBA')) return 53;
         if (u.includes('ROCIADOR') || u.includes('SPRINKLER')) return 60;
         if (u.includes('COCINA') || u.includes('CAMPANA')) return 80;
@@ -6533,55 +6571,41 @@ export const generarCertificadoPDF = async (
     const itemsCol0: ColumnaItem[] = [];
     const itemsCol1: ColumnaItem[] = [];
 
-    let hAcum0 = 0;
-    let hAcum1 = 0;
-
-    ordenSistemas.forEach(s => {
+    const todosColItems: ColumnaItem[] = ordenSistemas.map(s => {
       const claves = Object.keys(s.conteoPorTipo);
       const lineas = claves.map(c => ({ clave: c, cantidad: s.conteoPorTipo[c] }));
       const sistH = 5 + lineas.length * 4.5 + 2;
+      return {
+        nombreSistema: s.nombreSistema,
+        lineas,
+        height: sistH
+      };
+    });
 
-      // Si la columna 0 ya tiene peso y la columna 1 tiene menos, balancear hacia la columna 1
-      if (hAcum0 > 0 && hAcum1 + sistH <= hAcum0 + 4) {
-        itemsCol1.push({
-          nombreSistema: s.nombreSistema,
-          lineas,
-          height: sistH
-        });
-        hAcum1 += sistH;
-      } else if (hAcum0 <= hAcum1) {
-        itemsCol0.push({
-          nombreSistema: s.nombreSistema,
-          lineas,
-          height: sistH
-        });
-        hAcum0 += sistH;
+    // Reparto secuencial en 2 columnas (primera mitad en izquierda, segunda en derecha)
+    // para respetar siempre el orden estricto (incluidas las bombas 1º..4º)
+    const totalHeightCert = todosColItems.reduce((sum, it) => sum + it.height, 0);
+    let hAcum0 = 0;
+    todosColItems.forEach((it, idx) => {
+      if (idx === 0 || (itemsCol1.length === 0 && hAcum0 + it.height <= totalHeightCert / 2 + 4)) {
+        itemsCol0.push(it);
+        hAcum0 += it.height;
       } else {
-        itemsCol1.push({
-          nombreSistema: s.nombreSistema,
-          lineas,
-          height: sistH
-        });
-        hAcum1 += sistH;
+        itemsCol1.push(it);
       }
     });
 
-    const h0 = itemsCol0.reduce((sum, s) => sum + s.height, 0);
-    const h1 = itemsCol1.reduce((sum, s) => sum + s.height, 0);
-    const maxHeight = Math.max(h0, h1, 10);
-    const cardSistemasH = maxHeight + 10;
-
-    doc.setDrawColor(220, 220, 220);
-    doc.setFillColor(250, 251, 252);
-    doc.roundedRect(margen, y, pageWidth - margen * 2, cardSistemasH, 3, 3, 'FD');
-
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
-    doc.setTextColor(60, 60, 60);
+    doc.setTextColor(115, 115, 115);
     const tituloSistemas = esInstalacion ? 'SISTEMAS Y EQUIPOS INSTALADOS' : 'SISTEMAS Y EQUIPOS REVISADOS';
-    doc.text(tituloSistemas, pageWidth / 2, y + 6, { align: 'center' });
+    doc.text(tituloSistemas, margen, y + 4);
 
-    let currentBlockY = y + 11;
+    doc.setDrawColor(210, 210, 210);
+    doc.setLineWidth(0.3);
+    doc.line(margen, y + 5.8, pageWidth - margen, y + 5.8);
+
+    let currentBlockY = y + 10;
 
     // Dibujar Columna 0 (Izquierda)
     let col0_Y = currentBlockY;
@@ -6589,17 +6613,17 @@ export const generarCertificadoPDF = async (
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
       doc.setTextColor(50, 70, 120);
-      doc.text(s.nombreSistema.toUpperCase(), margen + 8, col0_Y);
-      col0_Y += 4.5;
+      doc.text(s.nombreSistema.toUpperCase(), margen, col0_Y);
+      col0_Y += 3.8;
 
       s.lineas.forEach(({ clave }) => {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(7.5);
         doc.setTextColor(80, 80, 80);
-        doc.text(clave, margen + 8, col0_Y, { maxWidth: (pageWidth / 2) - margen - 14 });
-        col0_Y += 4.5;
+        doc.text(clave, margen, col0_Y, { maxWidth: (pageWidth / 2) - margen - 6 });
+        col0_Y += 3.8;
       });
-      col0_Y += 2.5;
+      col0_Y += 1.6;
     });
 
     // Dibujar Columna 1 (Derecha)
@@ -6609,19 +6633,19 @@ export const generarCertificadoPDF = async (
       doc.setFontSize(8);
       doc.setTextColor(50, 70, 120);
       doc.text(s.nombreSistema.toUpperCase(), pageWidth / 2 + 4, col1_Y);
-      col1_Y += 4.5;
+      col1_Y += 3.8;
 
       s.lineas.forEach(({ clave }) => {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(7.5);
         doc.setTextColor(80, 80, 80);
-        doc.text(clave, pageWidth / 2 + 4, col1_Y, { maxWidth: (pageWidth / 2) - margen - 14 });
-        col1_Y += 4.5;
+        doc.text(clave, pageWidth / 2 + 4, col1_Y, { maxWidth: (pageWidth / 2) - margen - 6 });
+        col1_Y += 3.8;
       });
-      col1_Y += 2.5;
+      col1_Y += 1.6;
     });
 
-    y += cardSistemasH + 4;
+    y = Math.max(col0_Y, col1_Y) + 3;
   }
 
   // ── RESULTADO DE LA REVISIÓN ──
@@ -6662,12 +6686,11 @@ export const generarCertificadoPDF = async (
     textoCertificacion = cleanT;
   }
 
-  const contentWidth = pageWidth - margen * 2 - 10;
-  const lineSpacing = 4.2;
+  const contentWidth = pageWidth - margen * 2;
+  const lineSpacing = 4.0;
 
   // Comprobar si la frase empieza por ABANFOC S.L. CERTIFICA:
   const matchCertifica = textoCertificacion.match(/^ABANFOC\s+S\.L\.?\s*CERTIFICA:?\s*/i);
-  let cardResultH = 0;
   let firstLineRest = '';
   let boldPrefixStr = '';
   let prefixWidth = 0;
@@ -6710,38 +6733,34 @@ export const generarCertificadoPDF = async (
         }
       }
     }
-
-    const totalLinesCount = 1 + subsequentLines.length;
-    cardResultH = 11 + (totalLinesCount * lineSpacing) + (esInstalacion ? 2 : 7);
   } else {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     const textLines = doc.splitTextToSize(textoCertificacion, contentWidth);
     subsequentLines = textLines;
-    cardResultH = 11 + (textLines.length * lineSpacing) + (esInstalacion ? 2 : 7);
   }
 
-  doc.setDrawColor(220, 220, 220);
-  doc.setFillColor(250, 251, 252);
-  doc.roundedRect(margen, y, pageWidth - margen * 2, cardResultH, 3, 3, 'FD');
-
   const tituloResultado = esInstalacion ? 'SISTEMAS Y EQUIPOS INSTALADOS:' : 'RESULTADO DE LA REVISIÓN';
-  doc.setFont('helvetica', 'bold');
+  doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.setTextColor(60, 60, 60);
-  doc.text(tituloResultado, margen + 5, y + 6);
+  doc.setTextColor(115, 115, 115);
+  doc.text(tituloResultado, margen, y + 4);
 
-  let ly = y + 11;
+  doc.setDrawColor(210, 210, 210);
+  doc.setLineWidth(0.3);
+  doc.line(margen, y + 5.8, pageWidth - margen, y + 5.8);
+
+  let ly = y + 10;
   if (matchCertifica) {
     // Dibujar primera línea con ABANFOC S.L. CERTIFICA: en mayúscula y negrita
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
     doc.setTextColor(60, 60, 60);
-    doc.text(boldPrefixStr, margen + 5, ly);
+    doc.text(boldPrefixStr, margen, ly);
 
     if (firstLineRest) {
       doc.setFont('helvetica', 'normal');
-      doc.text(firstLineRest, margen + 5 + prefixWidth, ly);
+      doc.text(firstLineRest, margen + prefixWidth, ly);
     }
 
     // Dibujar líneas posteriores en texto normal
@@ -6749,15 +6768,16 @@ export const generarCertificadoPDF = async (
     subsequentLines.forEach((line: string) => {
       ly += lineSpacing;
       if (line) {
-        doc.text(line, margen + 5, ly);
+        doc.text(line, margen, ly);
       }
     });
+    ly += lineSpacing;
   } else {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(60, 60, 60);
     subsequentLines.forEach((line: string) => {
-      doc.text(line, margen + 5, ly);
+      doc.text(line, margen, ly);
       ly += lineSpacing;
     });
   }
@@ -6768,10 +6788,11 @@ export const generarCertificadoPDF = async (
     doc.setFontSize(9);
     const colorRes: [number, number, number] = esNegativo ? [220, 38, 38] : [22, 163, 74];
     doc.setTextColor(colorRes[0], colorRes[1], colorRes[2]);
-    doc.text(`Resultado: ${estadoLimpio}`, margen + 5, ly + 1);
+    doc.text(`Resultado: ${estadoLimpio}`, margen, ly + 1);
+    y = ly + 7;
+  } else {
+    y = ly + 4;
   }
-
-  y += cardResultH + 8;
 
   // ── FIRMAS (Certificado: El Técnico Titulado y Técnico mantenedor) ──
   const firmaTecnicoFinal = _firmaTecnico || parte?.firmaTecnico;

@@ -2105,10 +2105,31 @@ export default function RevisionChecklist() {
         // Compatibilidad y soporte preciosSistemasContrato
         const _preciosSistemasContrato = (targetCentro as any)?.preciosSistemasContrato || {};
         void _preciosSistemasContrato;
+        // Ordenar sistemas de bombeo: 1º Abastecimiento y sala de bombas, 2º Jockey, 3º Eléctrica, 4º Diésel
+        const getOrdenBombaChecklist = (sys: { nombre?: string; tipo?: string; familia?: string }): number | null => {
+            const u = `${sys.nombre || ''} ${sys.tipo || ''} ${sys.familia || ''}`.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            if (u.includes('ABASTECIMIENTO') || u.includes('SALA DE BOMBAS')) return 1;
+            if (u.includes('JOCKEY')) return 2;
+            if (u.includes('ELECTRICA') || u.includes('ELECTROBOMBA')) return 3;
+            if (u.includes('DIESEL') || u.includes('GASOIL') || u.includes('MOTOBOMBA')) return 4;
+            return null;
+        };
+        const rawEntriesConteo = Object.entries(conteoPorSistema);
+        const firstPumpChkIdx = rawEntriesConteo.findIndex(([, sys]) => getOrdenBombaChecklist(sys) !== null);
+        let entriesConteoOrdenadas = rawEntriesConteo;
+        if (firstPumpChkIdx !== -1) {
+            const listBombasChk = rawEntriesConteo
+                .filter(([, sys]) => getOrdenBombaChecklist(sys) !== null)
+                .sort((a, b) => (getOrdenBombaChecklist(a[1]) || 99) - (getOrdenBombaChecklist(b[1]) || 99));
+            const beforeChk = rawEntriesConteo.slice(0, firstPumpChkIdx);
+            const afterChk = rawEntriesConteo.slice(firstPumpChkIdx).filter(([, sys]) => getOrdenBombaChecklist(sys) === null);
+            entriesConteoOrdenadas = [...beforeChk, ...listBombasChk, ...afterChk];
+        }
+
         let albaranItems: Albaran['items'] = [];
 
         if (tipoModalidad === 'por_sistema') {
-            albaranItems = Object.entries(conteoPorSistema).map(([sistId, sys]) => {
+            albaranItems = entriesConteoOrdenadas.map(([sistId, sys]) => {
                 const desc = (sys.nombre || '').trim();
                 const isRociador = esSistemaRedRociadoresPuestoControl({ nombre: desc });
                 let formattedDesc = isRociador
@@ -2137,7 +2158,8 @@ export default function RevisionChecklist() {
             });
         } else {
             // Modalidad Cuota Fija: mostrar únicamente los sistemas/equipos revisados sin líneas de cuota
-            albaranItems = Object.values(conteoPorSistema)
+            albaranItems = entriesConteoOrdenadas
+                .map(([, sys]) => sys)
                 .filter(sys => {
                     const d = (sys.nombre || '').toLowerCase();
                     return !d.includes('cuota') && !d.includes('revisión sistemas') && !d.includes('revision sistemas');

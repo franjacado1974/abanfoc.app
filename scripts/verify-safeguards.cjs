@@ -3333,8 +3333,27 @@ if (fs.existsSync(firebasePath)) {
 }
 if (fs.existsSync(pdfGenPath)) {
   const pdf164 = fs.readFileSync(pdfGenPath, 'utf8');
-  if (!pdf164.includes('cardEmpH = 45') || !pdf164.includes('metaRightX') || !pdf164.includes('ey += 4.8') || !pdf164.includes('box1X = margen')) {
-    errors.push('CRÍTICO: pdfGenerator.ts debe mantener la maquetación oficial del Certificado (cardEmpH=45, meta bajo logo, ey+=4.8 y box1X=margen) (REGLA 164).');
+  if (!pdf164.includes('metaRightX') || !pdf164.includes('ey += 4.3') || !pdf164.includes('box1X = margen') || !pdf164.includes('doc.line(margen, y + 5.8, pageWidth - margen, y + 5.8)')) {
+    errors.push('CRÍTICO: pdfGenerator.ts debe mantener la maquetación compacta del Certificado (títulos alineados a la izquierda con línea inferior sin cajetines, meta bajo logo, ey+=4.3 y box1X=margen) (REGLA 164).');
+  }
+
+  // 93. Verificación de Certificado sin cajetines en gris, N.º de certificado, Orden Bombas y Puertas RF (AGENTS.md REGLA 165)
+  if (!pdf164.includes('N.º de certificado:') || !pdf164.includes('getOrdenBombaAlbaran') || !pdf164.includes('getOrdenBombaSistema') || !pdf164.includes('ELECTROBOMBA') || !pdf164.includes('doc.setTextColor(115, 115, 115)')) {
+    errors.push('CRÍTICO: pdfGenerator.ts debe mantener "N.º de certificado:", títulos en gris (115,115,115), orden consecutivo de bombas (1º Abastecimiento, 2º Jockey, 3º Eléctrica, 4º Diésel) y soporte ELECTROBOMBA (REGLA 165).');
+  }
+}
+const pedidosPath165 = path.join(__dirname, '..', 'src', 'Pedidos.tsx');
+if (fs.existsSync(pedidosPath165)) {
+  const ped165 = fs.readFileSync(pedidosPath165, 'utf8');
+  if (!ped165.includes('subscribeArticulos') || !ped165.includes('subscribeTrabajos') || !ped165.includes('Artículo catálogo') || !ped165.includes('handleAddFromCatalogo')) {
+    errors.push('CRÍTICO: Pedidos.tsx debe mantener el selector de catálogo (Artículo catálogo / Servicio) y desplegable de Concepto con subscribeTrabajos (REGLA 165).');
+  }
+}
+const revChkPath165 = path.join(__dirname, '..', 'src', 'RevisionChecklist.tsx');
+if (fs.existsSync(revChkPath165)) {
+  const rev165 = fs.readFileSync(revChkPath165, 'utf8');
+  if (!rev165.includes('getOrdenBombaChecklist') || !rev165.includes('entriesConteoOrdenadas')) {
+    errors.push('CRÍTICO: RevisionChecklist.tsx debe mantener la ordenación consecutiva de bombas al generar albaranes (REGLA 165).');
   }
 }
 

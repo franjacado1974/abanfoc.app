@@ -2173,6 +2173,20 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
 - **Maquetación Oficial Certificado PDF (`src/pdfGenerator.ts`)**:
   - `dibujarFirmaAjustada` resuelve URLs remotas mediante `fetchImageToBase64` antes de insertar la firma.
   - El logotipo de Empresa Mantenedora hace respaldo automático a `/logo.png` si falla la URL configurada.
-  - La tarjeta **Empresa Mantenedora** (`cardEmpH = 45`) incluye `N.º Mantenimiento`, `Fecha de emisión` y `Técnico actuante` debajo del logotipo, con interlineado `ey += 4.8`.
+  - La cabecera **Empresa Mantenedora** (`y += 42.5`) incluye `N.º de certificado:`, `Fecha de emisión:` y `Técnico actuante:` debajo del logotipo (`y + 30`), con interlineado `ey += 4.3`.
   - **Datos de la Instalación** contiene exclusivamente `Cliente`, `Centro`, `Dirección`, `Población` y `Provincia` (debajo de `Población`).
   - Las dos casillas de firma (**El Técnico Titulado** y **Técnico mantenedor**) se renderizan siempre en los 5 tipos de certificado, con `El Técnico Titulado` alineado al margen izquierdo (`box1X = margen`).
+
+---
+
+## REGLA 165 — Blindaje de Certificado Compacto sin Cajetines, Catálogo y Conceptos en Pedidos Manuales, Orden Estricto de Bombas y "Puertas RF" (`pdfGenerator.ts`, `Pedidos.tsx`, `RevisionChecklist.tsx`)
+- **Certificado PDF Compacto sin Cajetines (`src/pdfGenerator.ts`)**:
+  - Las secciones **EMPRESA MANTENEDORA**, **DATOS DE LA INSTALACIÓN**, **SISTEMAS Y EQUIPOS REVISADOS / INSTALADOS** y **RESULTADO DE LA REVISIÓN / SISTEMAS Y EQUIPOS INSTALADOS:** se imprimen sin cajetines (`roundedRect`), con el título en fuente `'normal'` y color gris `(115, 115, 115)` alineado a la izquierda, una línea horizontal debajo (`doc.line(margen, y + 5.8, pageWidth - margen, y + 5.8)`), y el contenido debajo.
+  - La etiqueta del código en la cabecera del Certificado es **`N.º de certificado:`**.
+- **Pedidos Manuales con Catálogo y Desplegable de Concepto (`src/Pedidos.tsx`)**:
+  - El formulario **Nuevo Pedido / Editar Pedido** suscribe a `subscribeArticulos` y `subscribeTrabajos` (`trabajosConfig`).
+  - En **Líneas de trabajo** dispone de los botones **Artículo catálogo**, **Servicio** y **Línea manual**, abriendo el modal buscador de catálogo (`handleAddFromCatalogo`).
+  - La columna **Concepto** usa el `<select>` desplegable de `trabajosConfig` (como en Albaranes) y al añadir un artículo del catálogo su nombre se coloca en **Descripción**.
+- **Orden Estricto de Sistemas de Bombeo y Siglas "RF" (`src/pdfGenerator.ts`, `src/RevisionChecklist.tsx`)**:
+  - En Acta, Certificado, Albarán PDF (`getOrdenBombaAlbaran`, `getOrdenBombaSistema`) y en la generación de líneas de albarán (`getOrdenBombaChecklist` en `RevisionChecklist.tsx`), los sistemas de bombeo se agrupan consecutivamente en el orden estricto: **1º Abastecimiento y sala de bombas → 2º Bomba jockey → 3º Bomba eléctrica (`ELECTRICA`/`ELECTROBOMBA`) → 4º Bomba diésel (`DIESEL`/`GASOIL`/`MOTOBOMBA`)**.
+  - En `pdfGenerator.ts`, al capitalizar descripciones (incluyendo `itemsLimpios` en Albaranes y textos en Actas), se aplica `.replace(/\brf\b/gi, 'RF')` para que **Puertas RF** conserve siempre `RF` en mayúsculas.
