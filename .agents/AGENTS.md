@@ -2190,3 +2190,19 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
 - **Orden Estricto de Sistemas de Bombeo y Siglas "RF" (`src/pdfGenerator.ts`, `src/RevisionChecklist.tsx`)**:
   - En Acta, Certificado, Albarán PDF (`getOrdenBombaAlbaran`, `getOrdenBombaSistema`) y en la generación de líneas de albarán (`getOrdenBombaChecklist` en `RevisionChecklist.tsx`), los sistemas de bombeo se agrupan consecutivamente en el orden estricto: **1º Abastecimiento y sala de bombas → 2º Bomba jockey → 3º Bomba eléctrica (`ELECTRICA`/`ELECTROBOMBA`) → 4º Bomba diésel (`DIESEL`/`GASOIL`/`MOTOBOMBA`)**.
   - En `pdfGenerator.ts`, al capitalizar descripciones (incluyendo `itemsLimpios` en Albaranes y textos en Actas), se aplica `.replace(/\brf\b/gi, 'RF')` para que **Puertas RF** conserve siempre `RF` en mayúsculas.
+
+---
+
+## REGLA 166 — Blindaje de Módulo Contratos, Portal Público, PDF de Alta/Baja y Orden del Menú Documentos (`Contratos.tsx`, `PortalContrato.tsx`, `Sidebar.tsx`, `App.tsx`, `firebase.tsx`, `pdfGenerator.ts`)
+- **Orden del Menú Documentos (`src/components/Sidebar.tsx`)**:
+  - La categoría `documentos` mantiene el orden estricto: **Notas → Contratos (`/contratos`) → Presupuestos → Pedidos → Albaranes → Facturas → Certificados**.
+- **Módulo Contratos y Tarjeta Única (`src/Contratos.tsx`, `src/firebase.tsx`)**:
+  - Tarjeta única superior **Alta y Baja de Contratos** con el botón **"Generar enlace seguro de alta para enviar al cliente"**.
+  - Tabla inferior a ancho completo (`w-full`) con cabecera gris (`bg-zinc-200/90`), filas tipo cebra (`bg-white` / `bg-slate-100/80`), paginación (`10`, `20`, `50`, `100`, `200`, `Mostrar todos`), botón **"Enlace de baja"** en rojo en filas activas, **Editar**, **Ver PDF**, **Descargar PDF** y **Eliminar**.
+  - Todos los campos obligatorios (incluyendo **Dirección completa**, al menos un sistema con periodicidad marcada con `X` y firma digital). Lista de sistemas única en **MAYÚSCULAS** y orden alfabético.
+  - Al editar o finalizar un contrato (`mostrarBajaEnContrato`), los datos originales y la **Firma de Alta** quedan bloqueados e inalterables, habilitando únicamente la fecha y **Firmar la baja**; al guardar muestra el modal **"¡Documento firmado y enviado!"** con botón **"Descargar copia en PDF"**.
+  - Persistencia en Firestore mediante `contratos_mantenimiento` y `contratos_enlaces` (`crearEnlaceContratoPublico`, `obtenerEnlaceContratoPublico`, `marcarEnlaceContratoUsado`, `updateContratoMantenimiento`).
+- **Portal Público Aislado (`src/PortalContrato.tsx`, `src/App.tsx`)**:
+  - Ruta pública `/contrato-publico/:token` sin barra lateral ni acceso a Salamandra; enlaces únicos de un solo uso para alta nueva o baja de contrato existente (bloqueando los datos del alta y su firma en caso de baja).
+- **PDF Oficial de Contrato (`src/pdfGenerator.ts` — `generarContratoMantenimientoPDF`)**:
+  - Cabecera con logotipo de **ABANFOC S.L.** (`y = 10`), título por encima de la línea roja y `N.º de contrato:` debajo, empresa contratante en negrita dentro del texto formal, tabla compacta de sistemas con marcas `X`, paginación `Página X de Y` y ambas firmas (**Firma de Alta del Contrato** y **Firma de Baja / Finalización**) lado a lado.

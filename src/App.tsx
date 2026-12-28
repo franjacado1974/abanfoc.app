@@ -15,6 +15,7 @@ import Centros from './Centros';
 import ClientesCentros from './ClientesCentros';
 import Presupuestos from './Presupuestos';
 import PortalPresupuesto from './PortalPresupuesto';
+import PortalContrato from './PortalContrato';
 import Catalogo from './Catalogo';
 import Articulos from './Articulos';
 import Servicios from './Servicios';
@@ -23,6 +24,7 @@ import Facturas from './Facturas';
 import Compras from './Compras';
 import Proveedores from './Proveedores';
 import Certificados from './Certificados';
+import Contratos from './Contratos';
 import ConfiguracionEmpresa from './ConfiguracionEmpresa';
 import Pedidos from './Pedidos';
 import Planificacion from './Planificacion';
@@ -2244,6 +2246,10 @@ export default function App() {
     const token = pathname.replace(/^\/(portal-presupuesto|p)\//, '').split('/')[0];
     return <PortalPresupuesto token={token} />;
   }
+  if (pathname.startsWith('/contrato-publico/')) {
+    const token = pathname.replace(/^\/contrato-publico\//, '').split('/')[0];
+    return <PortalContrato token={token} />;
+  }
 
   if (!loggedUser) {
     return (
@@ -2382,6 +2388,11 @@ export default function App() {
         <Route path="/certificados" element={
           <ProtectedRoute allowedRoles={['super-administrador', 'administrador']} user={loggedUser}>
             <PageLayout user={loggedUser} onLogout={handleLogout} appLogo={appLogo}><Certificados /></PageLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/contratos" element={
+          <ProtectedRoute allowedRoles={['super-administrador', 'administrador']} user={loggedUser}>
+            <PageLayout user={loggedUser} onLogout={handleLogout} appLogo={appLogo}><Contratos /></PageLayout>
           </ProtectedRoute>
         } />
         <Route path="/instalaciones" element={

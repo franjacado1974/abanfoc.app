@@ -5337,6 +5337,215 @@ export async function deleteCentroPotencial(docId: string) {
   }
 }
 
+// ─── CONTRATOS DE MANTENIMIENTO (ALTAS Y FINALIZACIONES) ──────────────────
+export interface ContratoMantenimientoSistema {
+  nombre: string;
+  mensual: boolean;
+  trimestral: boolean;
+  anual: boolean;
+}
+
+export interface ContratoMantenimiento {
+  id: string;
+  _docId?: string;
+  numeroContrato: string;
+  tipo: 'alta' | 'baja';
+  estadoContrato?: 'activo' | 'finalizado';
+  empresaContratante: string;
+  fechaInicio: string;
+  fechaFin?: string;
+  indefinido?: boolean;
+  centro: string;
+  direccion?: string;
+  sistemas: ContratoMantenimientoSistema[];
+  personaSolicitante: string;
+  firmaSolicitante?: string;
+  motivoBaja?: string;
+  fechaBaja?: string;
+  personaBaja?: string;
+  firmaBaja?: string;
+  contratoAltaId?: string;
+  fechaCreacion: string;
+}
+
+export function subscribeContratosMantenimiento(callback: (contratos: ContratoMantenimiento[]) => void) {
+  try {
+    const col = collection(db, 'contratos_mantenimiento');
+    const unsub = onSnapshot(col, (snap) => {
+      const items = snap.docs.map(d => {
+        const data = d.data();
+        return {
+          _docId: d.id,
+          id: data.id || d.id,
+          numeroContrato: data.numeroContrato || '',
+          tipo: data.tipo === 'baja' ? 'baja' : 'alta',
+          estadoContrato: data.estadoContrato || (data.tipo === 'baja' || data.firmaBaja ? 'finalizado' : 'activo'),
+          empresaContratante: data.empresaContratante || '',
+          fechaInicio: data.fechaInicio || '',
+          fechaFin: data.fechaFin || '',
+          indefinido: Boolean(data.indefinido),
+          centro: data.centro || '',
+          direccion: data.direccion || '',
+          sistemas: Array.isArray(data.sistemas) ? data.sistemas : [],
+          personaSolicitante: data.personaSolicitante || '',
+          firmaSolicitante: data.firmaSolicitante || '',
+          motivoBaja: data.motivoBaja || '',
+          fechaBaja: data.fechaBaja || '',
+          personaBaja: data.personaBaja || '',
+          firmaBaja: data.firmaBaja || '',
+          contratoAltaId: data.contratoAltaId || '',
+          fechaCreacion: data.fechaCreacion || new Date().toISOString()
+        } as ContratoMantenimiento;
+      });
+      items.sort((a, b) => new Date(b.fechaCreacion).getTime() - new Date(a.fechaCreacion).getTime());
+      callback(items);
+    }, (err) => {
+      console.error('subscribeContratosMantenimiento error:', err);
+      callback([]);
+    });
+    return unsub;
+  } catch (e) {
+    console.error('subscribeContratosMantenimiento error:', e);
+    return () => {};
+  }
+}
+
+export async function addContratoMantenimiento(contrato: Omit<ContratoMantenimiento, '_docId'>) {
+  try {
+    const col = collection(db, 'contratos_mantenimiento');
+    const docId = contrato.id || `CTR-${Date.now()}`;
+    const payload = cleanUndefinedForFirestore({
+      ...contrato,
+      id: docId,
+      fechaCreacion: contrato.fechaCreacion || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    });
+    await setDoc(doc(col, docId), payload);
+    return { ...payload, _docId: docId } as ContratoMantenimiento;
+  } catch (e) {
+    console.error('addContratoMantenimiento error:', e);
+    throw e;
+  }
+}
+
+export async function updateContratoMantenimiento(docId: string, data: Partial<ContratoMantenimiento>) {
+  try {
+    const ref = doc(db, 'contratos_mantenimiento', docId);
+    const payload = cleanUndefinedForFirestore({
+      ...data,
+      updatedAt: new Date().toISOString()
+    });
+    await setDoc(ref, payload, { merge: true });
+  } catch (e) {
+    console.error('updateContratoMantenimiento error:', e);
+    throw e;
+  }
+}
+
+export async function deleteContratoMantenimiento(docId: string) {
+  try {
+    await deleteDoc(doc(db, 'contratos_mantenimiento', docId));
+  } catch (e) {
+    console.error('deleteContratoMantenimiento error:', e);
+    throw e;
+  }
+}
+
+export interface EnlaceContratoPublico {
+  token: string;
+  tipo: 'alta' | 'baja';
+  contratoId?: string;
+  usado: boolean;
+  createdAt: string;
+}
+
+export async function crearEnlaceContratoPublico(tipo: 'alta' | 'baja', contratoId?: string): Promise<string> {
+  const token = `${tipo}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const ref = doc(db, 'contratos_enlaces', token);
+  await setDoc(ref, cleanUndefinedForFirestore({
+    token,
+    tipo,
+    contratoId: contratoId || undefined,
+    usado: false,
+    createdAt: new Date().toISOString()
+  }));
+  return token;
+}
+
+export async function obtenerContratoMantenimiento(docId: string): Promise<ContratoMantenimiento | null> {
+  try {
+    const snap = await getDoc(doc(db, 'contratos_mantenimiento', docId));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    return {
+      _docId: snap.id,
+      id: data.id || snap.id,
+      numeroContrato: data.numeroContrato || '',
+      tipo: data.tipo === 'baja' ? 'baja' : 'alta',
+      estadoContrato: data.estadoContrato || (data.firmaBaja ? 'finalizado' : 'activo'),
+      empresaContratante: data.empresaContratante || '',
+      fechaInicio: data.fechaInicio || '',
+      fechaFin: data.fechaFin || '',
+      indefinido: Boolean(data.indefinido),
+      centro: data.centro || '',
+      direccion: data.direccion || '',
+      sistemas: Array.isArray(data.sistemas) ? data.sistemas : [],
+      personaSolicitante: data.personaSolicitante || '',
+      firmaSolicitante: data.firmaSolicitante || '',
+      motivoBaja: data.motivoBaja || '',
+      fechaBaja: data.fechaBaja || '',
+      personaBaja: data.personaBaja || '',
+      firmaBaja: data.firmaBaja || '',
+      fechaCreacion: data.fechaCreacion || new Date().toISOString()
+    } as ContratoMantenimiento;
+  } catch (e) {
+    console.error('obtenerContratoMantenimiento error:', e);
+    return null;
+  }
+}
+
+export async function obtenerEnlaceContratoPublico(token: string): Promise<EnlaceContratoPublico | null> {
+  try {
+    const snap = await getDoc(doc(db, 'contratos_enlaces', token));
+    if (!snap.exists()) return null;
+    return snap.data() as EnlaceContratoPublico;
+  } catch (e) {
+    console.error('obtenerEnlaceContratoPublico error:', e);
+    return null;
+  }
+}
+
+export async function marcarEnlaceContratoUsado(token: string, contratoId: string) {
+  try {
+    await setDoc(doc(db, 'contratos_enlaces', token), {
+      usado: true,
+      contratoId,
+      usedAt: new Date().toISOString()
+    }, { merge: true });
+  } catch (e) {
+    console.error('marcarEnlaceContratoUsado error:', e);
+  }
+}
+
+export async function obtenerSiguienteNumeroContratoPublico(tipo: 'alta' | 'baja'): Promise<string> {
+  const year = new Date().getFullYear();
+  const prefijo = tipo === 'alta' ? `CTR-${year}-` : `BAJA-${year}-`;
+  try {
+    const snap = await getDocs(collection(db, 'contratos_mantenimiento'));
+    let maxNum = 0;
+    snap.docs.forEach(d => {
+      const num = String(d.data()?.numeroContrato || '');
+      if (num.startsWith(prefijo)) {
+        const parsed = parseInt(num.replace(prefijo, ''), 10);
+        if (!isNaN(parsed) && parsed > maxNum) maxNum = parsed;
+      }
+    });
+    return `${prefijo}${String(maxNum + 1).padStart(3, '0')}`;
+  } catch {
+    return `${prefijo}${String(Date.now()).slice(-3)}`;
+  }
+}
+
 export {app, storage, db, analytics};
 
 

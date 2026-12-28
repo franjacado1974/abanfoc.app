@@ -3357,6 +3357,53 @@ if (fs.existsSync(revChkPath165)) {
   }
 }
 
+// 94. Verificación de Módulo Contratos, Portal Público, PDF Contratos y Orden Documentos (AGENTS.md REGLA 166)
+const contratosPath166 = path.join(__dirname, '..', 'src', 'Contratos.tsx');
+const portalContratoPath166 = path.join(__dirname, '..', 'src', 'PortalContrato.tsx');
+if (!fs.existsSync(contratosPath166) || !fs.existsSync(portalContratoPath166)) {
+  errors.push('CRÍTICO: Faltan src/Contratos.tsx o src/PortalContrato.tsx (REGLA 166).');
+} else {
+  const con166 = fs.readFileSync(contratosPath166, 'utf8');
+  const por166 = fs.readFileSync(portalContratoPath166, 'utf8');
+  if (!con166.includes('Alta y Baja de Contratos') || !con166.includes('Generar enlace seguro de alta para enviar al cliente') || !con166.includes('Enlace de baja') || !con166.includes('contratoConfirmModal')) {
+    errors.push('CRÍTICO: Contratos.tsx debe mantener la tarjeta única, enlaces de alta y baja en rojo y modal de confirmación con descarga PDF (REGLA 166).');
+  }
+  if (!por166.includes('obtenerEnlaceContratoPublico') || !por166.includes('Firmar la Baja del Contrato') || !por166.includes('Descargar copia en PDF')) {
+    errors.push('CRÍTICO: PortalContrato.tsx debe mantener la verificación de token, sección de baja protegida y descarga PDF (REGLA 166).');
+  }
+}
+if (fs.existsSync(sidebarPath)) {
+  const sb166 = fs.readFileSync(sidebarPath, 'utf8');
+  const iNotas = sb166.indexOf("id: 'notas'");
+  const iContratos = sb166.indexOf("id: 'contratos'");
+  const iPres = sb166.indexOf("id: 'presupuestos'");
+  const iPed = sb166.indexOf("id: 'pedidos'");
+  const iAlb = sb166.indexOf("id: 'albaranes'");
+  const iFact = sb166.indexOf("id: 'facturas'");
+  const iCert = sb166.indexOf("id: 'certificados'");
+  if (!(iNotas > 0 && iNotas < iContratos && iContratos < iPres && iPres < iPed && iPed < iAlb && iAlb < iFact && iFact < iCert)) {
+    errors.push('CRÍTICO: Sidebar.tsx debe mantener el orden de Documentos: Notas -> Contratos -> Presupuestos -> Pedidos -> Albaranes -> Facturas -> Certificados (REGLA 166).');
+  }
+}
+if (fs.existsSync(appPath)) {
+  const app166 = fs.readFileSync(appPath, 'utf8');
+  if (!app166.includes('/contrato-publico/') || !app166.includes('/contratos')) {
+    errors.push('CRÍTICO: App.tsx debe mantener las rutas /contratos y /contrato-publico/ (REGLA 166).');
+  }
+}
+if (fs.existsSync(firebasePath)) {
+  const fb166 = fs.readFileSync(firebasePath, 'utf8');
+  if (!fb166.includes('contratos_mantenimiento') || !fb166.includes('contratos_enlaces') || !fb166.includes('crearEnlaceContratoPublico')) {
+    errors.push('CRÍTICO: firebase.tsx debe mantener contratos_mantenimiento y contratos_enlaces (REGLA 166).');
+  }
+}
+if (fs.existsSync(pdfGenPath)) {
+  const pdf166 = fs.readFileSync(pdfGenPath, 'utf8');
+  if (!pdf166.includes('generarContratoMantenimientoPDF') || !pdf166.includes('Firma de Alta del Contrato') || !pdf166.includes('Firma de Baja / Finalización')) {
+    errors.push('CRÍTICO: pdfGenerator.ts debe mantener generarContratoMantenimientoPDF con ambas firmas (Alta y Baja) (REGLA 166).');
+  }
+}
+
 // Resultado de la verificación
 if (errors.length > 0) {
   console.error('\n❌ ERROR CRÍTICO DE BLINDAJE INTEGRAL (AGENTS.md):');

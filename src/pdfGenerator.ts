@@ -7777,3 +7777,300 @@ export const generarPresupuestoPDF = async (
   doc.save(`${filePrefix}_${presupuesto.numeroPresupuesto || 'N-A'}.pdf`);
   await reportProgress(100, '¡PDF generado y descargado!');
 };
+
+// ============ CONTRATO DE MANTENIMIENTO (ALTA / FINALIZACIÓN) ============
+export const generarContratoMantenimientoPDF = async (
+  contrato: {
+    numeroContrato: string;
+    tipo: 'alta' | 'baja';
+    empresaContratante: string;
+    fechaInicio: string;
+    fechaFin?: string;
+    indefinido?: boolean;
+    centro: string;
+    direccion?: string;
+    sistemas: { nombre: string; mensual: boolean; trimestral: boolean; anual: boolean }[];
+    personaSolicitante: string;
+    firmaSolicitante?: string;
+    motivoBaja?: string;
+    fechaBaja?: string;
+    personaBaja?: string;
+    firmaBaja?: string;
+    estadoContrato?: 'activo' | 'finalizado';
+    fechaCreacion?: string;
+  },
+  viewOnly?: boolean
+): Promise<string | void> => {
+  const doc = new jsPDF('p', 'mm', 'a4');
+  const pageWidth = doc.internal.pageSize.getWidth(); // 210 mm
+  const margen = 15;
+
+  const abanfocEmp = cargaDatosEmpresa('ABANFOC S.L.') || cargaDatosEmpresa('ABANFOC') || cargaDatosEmpresa('abanfoc');
+  const empData = normalizarDatosEmpresa(abanfocEmp || 'ABANFOC S.L.');
+
+  // Cabecera con Logo oficial de ABANFOC y datos fiscales
+  let y = 10;
+  try {
+    const logoUrl = empData?.logoUrl || '/logo.png';
+    let logoRaw = await fetchImageToBase64(logoUrl);
+    if (!logoRaw && logoUrl !== '/logo.png') {
+      logoRaw = await fetchImageToBase64('/logo.png');
+    }
+    if (logoRaw) {
+      const { base64: logoData, format } = await optimizarImagenParaPDF(logoRaw, 800, 0.75);
+      const props = doc.getImageProperties(logoData);
+      const maxW = 55;
+      const maxH = 18;
+      const ratio = props.width / props.height;
+      const lw = Math.min(maxW, maxH * ratio);
+      const lh = lw / ratio;
+      doc.addImage(logoData, format, pageWidth - margen - lw, y, lw, lh);
+    }
+  } catch (e) {
+    console.error('Error cargando logotipo ABANFOC en contrato PDF:', e);
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(30, 30, 30);
+  doc.text(empData?.nombre || 'ABANFOC S.L.', margen, y + 4);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(90, 90, 90);
+  const empLoc = [empData?.cp, empData?.poblacion, empData?.provincia].filter(Boolean).join(', ');
+  doc.text(`CIF: ${empData?.cif || 'B16794679'}  |  RASIC: ${empData?.rasic || '106001687'}`, margen, y + 9);
+  doc.text(empData?.direccion || 'C/ America 16B Ático', margen, y + 13.5);
+  if (empLoc) doc.text(empLoc, margen, y + 18);
+  doc.text(`Tel: ${empData?.telefono || '651 019 229'}  |  ${empData?.correo || 'info@abanfoc.com'}`, margen, y + 22.5);
+
+  y += 32;
+  // Título principal por encima de la línea roja
+  const esBaja = contrato.tipo === 'baja';
+  const titulo = esBaja ? 'SOLICITUD DE FINALIZACIÓN DE CONTRATO' : 'CONTRATO DE MANTENIMIENTO';
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.setTextColor(25, 25, 25);
+  doc.text(titulo, pageWidth / 2, y, { align: 'center' });
+  y += 3.5;
+
+  doc.setDrawColor(128, 0, 32);
+  doc.setLineWidth(0.8);
+  doc.line(margen, y, pageWidth - margen, y);
+  y += 6;
+
+  // N.º de contrato por debajo de la línea roja
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(128, 0, 32);
+  doc.text(`N.º de contrato: ${contrato.numeroContrato || '—'}`, pageWidth / 2, y, { align: 'center' });
+  y += 8;
+
+  // Texto formal del acuerdo
+  const formatFechaC = (iso?: string) => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  };
+
+  const empNameStr = (contrato.empresaContratante || '—').trim();
+  const restFormal = esBaja
+    ? 'comunica y solicita formalmente la baja y finalización de los trabajos de mantenimiento contra incendios realizados por ABANFOC S.L. en el siguiente centro:'
+    : 'contrata a ABANFOC S.L., empresa especializada en sistemas y mantenimientos contra incendios, para realizar trabajos de mantenimiento en el siguiente centro:';
+
+  const formalTokens: { text: string; bold: boolean }[] = [
+    ...['La', 'empresa'].map(w => ({ text: w, bold: false })),
+    ...empNameStr.split(/\s+/).filter(Boolean).map(w => ({ text: w, bold: true })),
+    ...restFormal.split(/\s+/).filter(Boolean).map(w => ({ text: w, bold: false })),
+  ];
+
+  doc.setFontSize(10);
+  doc.setTextColor(40, 40, 40);
+  const maxFormalW = pageWidth - margen * 2;
+  let curX = margen;
+  let curY = y;
+  formalTokens.forEach((tok, idx) => {
+    doc.setFont('helvetica', tok.bold ? 'bold' : 'normal');
+    const spaceW = idx > 0 ? doc.getTextWidth(' ') : 0;
+    const tokW = doc.getTextWidth(tok.text);
+    if (curX > margen && curX + spaceW + tokW > margen + maxFormalW) {
+      curX = margen;
+      curY += 5;
+    } else if (curX > margen) {
+      curX += spaceW;
+    }
+    doc.text(tok.text, curX, curY);
+    curX += tokW;
+  });
+  y = curY + 10;
+
+  // Datos del contrato
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(115, 115, 115);
+  doc.text('DATOS DEL CONTRATO Y CENTRO', margen, y);
+  doc.setDrawColor(210, 210, 210);
+  doc.setLineWidth(0.3);
+  doc.line(margen, y + 1.8, pageWidth - margen, y + 1.8);
+  y += 7;
+
+  const campos: [string, string][] = esBaja
+    ? [
+        ['Empresa solicitante:', contrato.empresaContratante || '—'],
+        ['Centro de trabajo:', contrato.centro || '—'],
+        ...(contrato.direccion ? [['Dirección completa:', contrato.direccion] as [string, string]] : []),
+        ['Fecha de finalización:', formatFechaC(contrato.fechaFin || contrato.fechaInicio)],
+        ...(contrato.motivoBaja ? [['Motivo / Observaciones:', contrato.motivoBaja] as [string, string]] : []),
+      ]
+    : [
+        ['Empresa contratante:', contrato.empresaContratante || '—'],
+        ['Centro de trabajo:', contrato.centro || '—'],
+        ['Dirección completa:', contrato.direccion || '—'],
+        ['Fecha inicio contrato:', formatFechaC(contrato.fechaInicio)],
+        ['Finalización de contrato:', contrato.indefinido ? 'Indefinido hasta nueva orden' : formatFechaC(contrato.fechaFin)],
+      ];
+
+  campos.forEach(([label, val]) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(90, 90, 90);
+    doc.text(label, margen, y);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 30, 30);
+    const valLines = doc.splitTextToSize(val, pageWidth - margen * 2 - 46);
+    doc.text(valLines, margen + 46, y);
+    y += Math.max(5.5, valLines.length * 4.5 + 1.5);
+  });
+
+  y += 4;
+
+  // Tabla de sistemas y periodicidad (solo para Alta)
+  if (!esBaja && contrato.sistemas && contrato.sistemas.length > 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(115, 115, 115);
+    doc.text('SISTEMAS Y PERIODICIDAD DEL MANTENIMIENTO', margen, y);
+    doc.setDrawColor(210, 210, 210);
+    doc.setLineWidth(0.3);
+    doc.line(margen, y + 1.8, pageWidth - margen, y + 1.8);
+    y += 5;
+
+    autoTable(doc, {
+      startY: y,
+      margin: { left: margen, right: margen },
+      head: [['Sistema contra incendios', 'Mensual', 'Trimestral', 'Anual']],
+      body: contrato.sistemas.map(s => [
+        s.nombre,
+        s.mensual ? 'X' : '',
+        s.trimestral ? 'X' : '',
+        s.anual ? 'X' : '',
+      ]),
+      theme: 'grid',
+      headStyles: {
+        fillColor: [30, 30, 35],
+        textColor: [255, 255, 255],
+        fontSize: 8,
+        fontStyle: 'bold',
+        halign: 'center',
+        cellPadding: { top: 1.4, bottom: 1.4, left: 2.5, right: 2.5 }
+      },
+      columnStyles: {
+        0: { halign: 'left', cellWidth: 'auto', fontStyle: 'bold', textColor: [40, 40, 40] },
+        1: { halign: 'center', cellWidth: 26, fontStyle: 'bold', textColor: [180, 0, 30] },
+        2: { halign: 'center', cellWidth: 26, fontStyle: 'bold', textColor: [180, 0, 30] },
+        3: { halign: 'center', cellWidth: 26, fontStyle: 'bold', textColor: [180, 0, 30] },
+      },
+      styles: {
+        fontSize: 7.5,
+        cellPadding: { top: 1.1, bottom: 1.1, left: 2.5, right: 2.5 },
+      }
+    });
+
+    y = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 10 : y + 30;
+  }
+
+  // Solicitante y Firmas (Alta a la izquierda, Baja a la derecha)
+  if (y + 52 > 275) {
+    doc.addPage();
+    y = 20;
+  }
+
+  const tieneBaja = Boolean(contrato.firmaBaja || contrato.estadoContrato === 'finalizado' || esBaja);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(115, 115, 115);
+  doc.text('CONFORMIDAD Y FIRMAS (ALTA Y FINALIZACIÓN)', margen, y);
+  doc.setDrawColor(210, 210, 210);
+  doc.setLineWidth(0.3);
+  doc.line(margen, y + 1.8, pageWidth - margen, y + 1.8);
+  y += 7;
+
+  const boxW = 80;
+  const boxH = 26;
+  const leftX = margen;
+  const rightX = pageWidth - margen - boxW;
+
+  // Izquierda: Firma de Alta
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(40, 40, 40);
+  doc.text('Firma de Alta del Contrato', leftX, y);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(80, 80, 80);
+  doc.text(`Solicitante: ${contrato.personaSolicitante || '—'}`, leftX, y + 4.5, { maxWidth: boxW });
+  doc.setDrawColor(200, 200, 200);
+  doc.roundedRect(leftX, y + 7, boxW, boxH, 2, 2);
+  if (contrato.firmaSolicitante) {
+    await dibujarFirmaAjustada(doc, contrato.firmaSolicitante, leftX + 2, y + 8, boxW - 4, boxH - 2);
+  }
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(110, 110, 110);
+  doc.text(`Fecha alta: ${formatFechaC(contrato.fechaInicio || contrato.fechaCreacion)}`, leftX, y + 38);
+
+  // Derecha: Firma de Baja / Finalización
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(tieneBaja ? 180 : 120, tieneBaja ? 0 : 120, tieneBaja ? 30 : 120);
+  doc.text('Firma de Baja / Finalización', rightX, y);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(80, 80, 80);
+  doc.text(`Solicitante baja: ${tieneBaja ? (contrato.personaBaja || contrato.personaSolicitante || '—') : 'Pendiente (contrato vigente)'}`, rightX, y + 4.5, { maxWidth: boxW });
+  doc.setDrawColor(200, 200, 200);
+  doc.roundedRect(rightX, y + 7, boxW, boxH, 2, 2);
+  if (contrato.firmaBaja) {
+    await dibujarFirmaAjustada(doc, contrato.firmaBaja, rightX + 2, y + 8, boxW - 4, boxH - 2);
+  }
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(110, 110, 110);
+  if (tieneBaja) {
+    doc.text(`Fecha baja: ${formatFechaC(contrato.fechaBaja || contrato.fechaFin)}`, rightX, y + 38);
+    if (contrato.motivoBaja) {
+      const motLines = doc.splitTextToSize(`Motivo baja: ${contrato.motivoBaja}`, boxW);
+      doc.text(motLines, rightX, y + 42.5);
+    }
+  } else {
+    doc.text('Fecha baja: —', rightX, y + 38);
+  }
+
+  // Paginación en pie de página
+  const totalPages = (doc.internal as any).getNumberOfPages();
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(120, 120, 120);
+    doc.text(`Página ${i} de ${totalPages}`, pageWidth - margen, 287, { align: 'right' });
+  }
+
+  const fileName = `${esBaja ? 'Baja_Contrato' : 'Contrato'}_${contrato.numeroContrato || 'CTR'}.pdf`;
+  if (viewOnly) {
+    return doc.output('bloburl').toString();
+  }
+  doc.save(fileName);
+};
