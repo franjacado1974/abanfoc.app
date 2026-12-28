@@ -48,6 +48,11 @@ const isCanvasBlank = (canvas: HTMLCanvasElement) => {
   return !pixelBuffer.some(color => color !== 0);
 };
 
+const MESES_CONTRATO = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+];
+
 export default function PortalContrato({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
   const [enlace, setEnlace] = useState<EnlaceContratoPublico | null>(null);
@@ -65,6 +70,7 @@ export default function PortalContrato({ token }: { token: string }) {
   const [direccion, setDireccion] = useState('');
   const [sistemaSel, setSistemaSel] = useState('');
   const [sistemas, setSistemas] = useState<ContratoMantenimientoSistema[]>([]);
+  const [mesesAnual, setMesesAnual] = useState<string[]>([]);
   const [persona, setPersona] = useState('');
 
   // Campos Baja
@@ -88,6 +94,7 @@ export default function PortalContrato({ token }: { token: string }) {
           setCentro(existing.centro || '');
           setDireccion(existing.direccion || '');
           setSistemas(Array.isArray(existing.sistemas) ? existing.sistemas : []);
+          setMesesAnual(Array.isArray(existing.mesesAnual) ? existing.mesesAnual : []);
           setPersona(existing.personaSolicitante || '');
         }
       }
@@ -190,6 +197,23 @@ export default function PortalContrato({ token }: { token: string }) {
     setSistemas(prev => prev.map((s, i) => (i === idx ? { ...s, [campo]: !s[campo] } : s)));
   };
 
+  const toggleMesAnual = (mes: string) => {
+    setMesesAnual(prev => (prev[0] === mes ? [] : [mes]));
+  };
+
+  const tieneTrimestral = useMemo(() => sistemas.some(s => s.trimestral), [sistemas]);
+  const mesesTrimestralCalc = useMemo(() => {
+    const mesAnualSel = mesesAnual[0];
+    if (!tieneTrimestral || !mesAnualSel) return [];
+    const idx = MESES_CONTRATO.indexOf(mesAnualSel);
+    if (idx === -1) return [];
+    return [
+      MESES_CONTRATO[(idx + 3) % 12],
+      MESES_CONTRATO[(idx + 6) % 12],
+      MESES_CONTRATO[(idx + 9) % 12],
+    ];
+  }, [tieneTrimestral, mesesAnual]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!enlace) return;
@@ -262,6 +286,8 @@ export default function PortalContrato({ token }: { token: string }) {
         centro: centro.trim(),
         direccion: direccion.trim(),
         sistemas,
+        mesesAnual,
+        mesesTrimestral: mesesTrimestralCalc,
         personaSolicitante: persona.trim(),
         firmaSolicitante: firmaData,
         fechaCreacion: new Date().toISOString()
@@ -530,10 +556,56 @@ export default function PortalContrato({ token }: { token: string }) {
                 </table>
               </div>
             )}
+            {/* Selector único horizontal de mes revisión anual (y trimestral automático) */}
+            <div className="p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-zinc-800 uppercase">
+                  Mes revisión anual
+                </span>
+                <div className="flex items-center gap-3 text-[10px] font-bold text-zinc-500">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block" /> Anual
+                  </span>
+                  {tieneTrimestral && (
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" /> Trimestral (automático)
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+                {MESES_CONTRATO.map(mes => {
+                  const esAnual = mesesAnual[0] === mes;
+                  const esTrim = !esAnual && mesesTrimestralCalc.includes(mes);
+                  return (
+                    <button
+                      key={`mes-${mes}`}
+                      type="button"
+                      disabled={esBaja}
+                      onClick={() => toggleMesAnual(mes)}
+                      title={esAnual ? `${mes} (Anual)` : esTrim ? `${mes} (Trimestral automático)` : `Seleccionar ${mes} como anual`}
+                      className={`px-1.5 py-2 rounded-lg text-[11px] font-bold border transition-all text-center ${
+                        esAnual
+                          ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
+                          : esTrim
+                          ? 'bg-amber-500 border-amber-500 text-white shadow-xs'
+                          : 'bg-white border-zinc-200 text-zinc-600 hover:border-zinc-400'
+                      } ${esBaja ? 'opacity-80 cursor-not-allowed' : 'cursor-pointer'}`}
+                    >
+                      {mes.slice(0, 3)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
-          {/* Solicitante y Firma de Alta */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 border-t border-zinc-100 items-start">
+          {/* Solicitante y Firma de Alta (encapsulado en tarjeta verde) */}
+          <div className="p-5 rounded-2xl bg-emerald-50/50 border-2 border-emerald-200 space-y-4">
+            <div className="flex items-center gap-2 text-emerald-900 font-black text-sm uppercase">
+              <Check className="w-4 h-4 text-emerald-600" /> Alta del contrato
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             <div>
               <label className="block text-xs font-bold text-zinc-700 uppercase mb-1.5">
                 Persona que solicita este contrato *
@@ -575,9 +647,10 @@ export default function PortalContrato({ token }: { token: string }) {
                   ref={canvasRef}
                   width={420}
                   height={150}
-                  className="w-full h-36 bg-zinc-50 border-2 border-dashed border-zinc-300 rounded-2xl touch-none cursor-crosshair"
+                  className="w-full h-36 bg-white border-2 border-dashed border-emerald-300 rounded-2xl touch-none cursor-crosshair"
                 />
               )}
+            </div>
             </div>
           </div>
 

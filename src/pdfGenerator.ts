@@ -7790,6 +7790,8 @@ export const generarContratoMantenimientoPDF = async (
     centro: string;
     direccion?: string;
     sistemas: { nombre: string; mensual: boolean; trimestral: boolean; anual: boolean }[];
+    mesesAnual?: string[];
+    mesesTrimestral?: string[];
     personaSolicitante: string;
     firmaSolicitante?: string;
     motivoBaja?: string;
@@ -7987,7 +7989,34 @@ export const generarContratoMantenimientoPDF = async (
       }
     });
 
-    y = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 10 : y + 30;
+    y = (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 6 : y + 26;
+
+    const mesesAnualTxt = Array.isArray(contrato.mesesAnual) && contrato.mesesAnual.length > 0
+      ? contrato.mesesAnual.join(', ')
+      : '';
+    const mesesTrimTxt = Array.isArray(contrato.mesesTrimestral) && contrato.mesesTrimestral.length > 0
+      ? contrato.mesesTrimestral.join(', ')
+      : '';
+
+    if (mesesAnualTxt || mesesTrimTxt) {
+      const filasMeses: [string, string][] = [];
+      if (mesesAnualTxt) filasMeses.push(['Mes revisión anual:', mesesAnualTxt]);
+      if (mesesTrimTxt) filasMeses.push(['Meses revisiones trimestrales:', mesesTrimTxt]);
+      filasMeses.forEach(([lbl, txt]) => {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(90, 90, 90);
+        doc.text(lbl, margen, y);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(30, 30, 30);
+        const lines = doc.splitTextToSize(txt, pageWidth - margen * 2 - 50);
+        doc.text(lines, margen + 50, y);
+        y += Math.max(5, lines.length * 4 + 1.2);
+      });
+      y += 4;
+    } else {
+      y += 4;
+    }
   }
 
   // Solicitante y Firmas (Alta a la izquierda, Baja a la derecha)
@@ -8056,6 +8085,44 @@ export const generarContratoMantenimientoPDF = async (
     }
   } else {
     doc.text('Fecha baja: —', rightX, y + 38);
+  }
+
+  // Sello oficial de ABANFOC y confirmación centrada debajo de las dos firmas cuando la baja está firmada
+  if (tieneBaja) {
+    let selloY = y + 46;
+    if (selloY + 46 > 282) {
+      doc.addPage();
+      selloY = 25;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(22, 101, 52);
+    doc.text('Realizada la baja de forma correcta', pageWidth / 2, selloY, { align: 'center' });
+    selloY += 4.5;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(25, 25, 25);
+    doc.text('No se realizarán más planificaciones para los mantenimientos contra incendios en este centro.', pageWidth / 2, selloY, { align: 'center' });
+    selloY += 4;
+
+    if (empData?.selloUrl) {
+      try {
+        const selloRaw = await fetchImageToBase64(empData.selloUrl);
+        if (selloRaw) {
+          const { base64: selloBase64, format } = await optimizarImagenParaPDF(selloRaw, 800, 0.75);
+          const selloProps = doc.getImageProperties(selloBase64);
+          const maxSelloW = 58;
+          const maxSelloH = 33;
+          const ratio = selloProps.width / selloProps.height;
+          const selloW = Math.min(maxSelloW, maxSelloH * ratio);
+          const selloH = selloW / ratio;
+          doc.addImage(selloBase64, format, (pageWidth - selloW) / 2, selloY, selloW, selloH);
+        }
+      } catch (e) {
+        console.warn('Error cargando sello en contrato PDF:', e);
+      }
+    }
   }
 
   // Paginación en pie de página

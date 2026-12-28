@@ -5358,6 +5358,8 @@ export interface ContratoMantenimiento {
   centro: string;
   direccion?: string;
   sistemas: ContratoMantenimientoSistema[];
+  mesesAnual?: string[];
+  mesesTrimestral?: string[];
   personaSolicitante: string;
   firmaSolicitante?: string;
   motivoBaja?: string;
@@ -5387,6 +5389,8 @@ export function subscribeContratosMantenimiento(callback: (contratos: ContratoMa
           centro: data.centro || '',
           direccion: data.direccion || '',
           sistemas: Array.isArray(data.sistemas) ? data.sistemas : [],
+          mesesAnual: Array.isArray(data.mesesAnual) ? data.mesesAnual : [],
+          mesesTrimestral: Array.isArray(data.mesesTrimestral) ? data.mesesTrimestral : [],
           personaSolicitante: data.personaSolicitante || '',
           firmaSolicitante: data.firmaSolicitante || '',
           motivoBaja: data.motivoBaja || '',

@@ -2206,3 +2206,17 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
   - Ruta pública `/contrato-publico/:token` sin barra lateral ni acceso a Salamandra; enlaces únicos de un solo uso para alta nueva o baja de contrato existente (bloqueando los datos del alta y su firma en caso de baja).
 - **PDF Oficial de Contrato (`src/pdfGenerator.ts` — `generarContratoMantenimientoPDF`)**:
   - Cabecera con logotipo de **ABANFOC S.L.** (`y = 10`), título por encima de la línea roja y `N.º de contrato:` debajo, empresa contratante en negrita dentro del texto formal, tabla compacta de sistemas con marcas `X`, paginación `Página X de Y` y ambas firmas (**Firma de Alta del Contrato** y **Firma de Baja / Finalización**) lado a lado.
+
+---
+
+## REGLA 167 — Blindaje de Tarjeta Verde de Alta, Selector Único Horizontal de Meses, Texto Automático de Enlace Seguro y Sello de Baja en Contratos (`Contratos.tsx`, `PortalContrato.tsx`, `firebase.tsx`, `pdfGenerator.ts`)
+- **Tarjeta Verde de Alta (`src/Contratos.tsx`, `src/PortalContrato.tsx`)**:
+  - El bloque **Alta del contrato** (*Persona que solicita este contrato* y *Firma de Alta*) se encapsula en una tarjeta verde (`bg-emerald-50/50 border-2 border-emerald-200`), diferenciada de la tarjeta roja de **Finalización / Baja** (`bg-red-50/50 border-2 border-red-200`).
+- **Selector Único Horizontal de Meses y Cálculo Automático Trimestral (`src/Contratos.tsx`, `src/PortalContrato.tsx`, `src/firebase.tsx`, `src/pdfGenerator.ts`)**:
+  - Una única fila horizontal de los 12 meses (`MESES_CONTRATO`, `grid-cols-6 sm:grid-cols-12`) con etiqueta **`Mes revisión anual`**.
+  - Al seleccionar el mes anual y existir al menos un sistema con `trimestral: true` (`tieneTrimestral`), se calculan y marcan automáticamente los 3 meses trimestrales (+3, +6, +9 meses en `mesesTrimestralCalc`).
+  - Persistencia en `ContratoMantenimiento` (`mesesAnual`, `mesesTrimestral`) en `src/firebase.tsx` e impresión en el PDF sin paréntesis: **`Mes revisión anual:`** y **`Meses revisiones trimestrales:`**.
+- **Texto Automático al Generar Enlace Seguro (`src/Contratos.tsx`)**:
+  - `construirTextoEnlaceSeguro(tipo, url)` genera y copia automáticamente el mensaje completo para el cliente (*"Apreciado cliente, le envío el enlace seguro generado para el alta/la baja de los servicios contratados con ABANFOC S.L. para los mantenimientos contra incendios en su centro:"* + URL), tanto en el botón **Copiar texto y enlace** como en **Enviar por correo**.
+- **Confirmación y Sello Oficial en Baja Firmada (`src/pdfGenerator.ts`)**:
+  - Cuando `tieneBaja` es verdadero, debajo de ambas firmas centrado se imprime **`Realizada la baja de forma correcta`** (negrita verde), debajo en texto negro normal **`No se realizarán más planificaciones para los mantenimientos contra incendios en este centro.`** y debajo el **sello oficial de la empresa** (`empData.selloUrl`, optimizado con `optimizarImagenParaPDF`) con tamaño máximo **`58 × 33 mm`**.

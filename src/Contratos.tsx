@@ -54,6 +54,16 @@ const isCanvasBlank = (canvas: HTMLCanvasElement) => {
   return !pixelBuffer.some(color => color !== 0);
 };
 
+const MESES_CONTRATO = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+];
+
+function construirTextoEnlaceSeguro(tipo: 'alta' | 'baja', url: string): string {
+  const accion = tipo === 'alta' ? 'el alta' : 'la baja';
+  return `Apreciado cliente, le envío el enlace seguro generado para ${accion} de los servicios contratados con ABANFOC S.L. para los mantenimientos contra incendios en su centro:\n\n${url}`;
+}
+
 export default function Contratos() {
   const [view, setView] = useState<'menu' | 'form'>('menu');
   const [contratos, setContratos] = useState<ContratoMantenimiento[]>(() => {
@@ -72,7 +82,7 @@ export default function Contratos() {
   const [firmaAltaGuardada, setFirmaAltaGuardada] = useState<string>('');
   const [firmaBajaGuardada, setFirmaBajaGuardada] = useState<string>('');
   const [mostrarBajaEnContrato, setMostrarBajaEnContrato] = useState(false);
-  const [enlaceGenerado, setEnlaceGenerado] = useState<{ tipo: 'alta' | 'baja'; label: string; url: string } | null>(null);
+  const [enlaceGenerado, setEnlaceGenerado] = useState<{ tipo: 'alta' | 'baja'; label: string; url: string; texto: string } | null>(null);
   const [copiadoOk, setCopiadoOk] = useState(false);
   const [generandoEnlace, setGenerandoEnlace] = useState<string | null>(null);
 
@@ -85,6 +95,7 @@ export default function Contratos() {
   const [direccion, setDireccion] = useState('');
   const [sistemaSel, setSistemaSel] = useState('');
   const [sistemas, setSistemas] = useState<ContratoMantenimientoSistema[]>([]);
+  const [mesesAnual, setMesesAnual] = useState<string[]>([]);
   const [personaAlta, setPersonaAlta] = useState('');
 
   // Campos de Baja dentro del mismo contrato
@@ -236,6 +247,7 @@ export default function Contratos() {
     setDireccion('');
     setSistemaSel('');
     setSistemas([]);
+    setMesesAnual([]);
     setPersonaAlta('');
     setFechaBaja(new Date().toISOString().split('T')[0]);
     setView('form');
@@ -255,6 +267,7 @@ export default function Contratos() {
     setDireccion(c.direccion || '');
     setSistemaSel('');
     setSistemas(Array.isArray(c.sistemas) ? c.sistemas : []);
+    setMesesAnual(Array.isArray(c.mesesAnual) ? c.mesesAnual : []);
     setPersonaAlta(c.personaSolicitante || '');
     setFechaBaja(c.fechaBaja ? c.fechaBaja.split('T')[0] : new Date().toISOString().split('T')[0]);
     setView('form');
@@ -282,6 +295,23 @@ export default function Contratos() {
   const handleRemoveSistema = (idx: number) => {
     setSistemas(prev => prev.filter((_, i) => i !== idx));
   };
+
+  const toggleMesAnual = (mes: string) => {
+    setMesesAnual(prev => (prev[0] === mes ? [] : [mes]));
+  };
+
+  const tieneTrimestral = useMemo(() => sistemas.some(s => s.trimestral), [sistemas]);
+  const mesesTrimestralCalc = useMemo(() => {
+    const mesAnualSel = mesesAnual[0];
+    if (!tieneTrimestral || !mesAnualSel) return [];
+    const idx = MESES_CONTRATO.indexOf(mesAnualSel);
+    if (idx === -1) return [];
+    return [
+      MESES_CONTRATO[(idx + 3) % 12],
+      MESES_CONTRATO[(idx + 6) % 12],
+      MESES_CONTRATO[(idx + 9) % 12],
+    ];
+  }, [tieneTrimestral, mesesAnual]);
 
   const handleSubmitContrato = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -357,6 +387,8 @@ export default function Contratos() {
         centro: centro.trim(),
         direccion: direccion.trim(),
         sistemas,
+        mesesAnual,
+        mesesTrimestral: mesesTrimestralCalc,
         personaSolicitante: personaAlta.trim(),
         firmaSolicitante: firmaAltaFinal,
         fechaBaja: editingContrato?.fechaBaja,
@@ -403,13 +435,14 @@ export default function Contratos() {
     try {
       const token = await crearEnlaceContratoPublico(tipo, contrato ? (contrato._docId || contrato.id) : undefined);
       const url = `${window.location.origin}/contrato-publico/${token}`;
+      const texto = construirTextoEnlaceSeguro(tipo, url);
       const label = contrato
         ? `Baja de Contrato ${contrato.numeroContrato} (${contrato.empresaContratante})`
         : 'Alta de Nuevo Contrato';
-      setEnlaceGenerado({ tipo, label, url });
+      setEnlaceGenerado({ tipo, label, url, texto });
       setCopiadoOk(false);
       try {
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(texto);
         setCopiadoOk(true);
         setTimeout(() => setCopiadoOk(false), 3000);
       } catch {}
@@ -508,32 +541,37 @@ export default function Contratos() {
           </div>
 
           {enlaceGenerado && (
-            <div className="bg-white rounded-2xl border border-zinc-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-extrabold text-zinc-900">
-                  Enlace seguro generado · {enlaceGenerado.label}
-                </p>
-                <p className="text-xs font-mono text-zinc-600 truncate mt-0.5">{enlaceGenerado.url}</p>
+            <div className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-extrabold text-zinc-900">
+                    Enlace seguro generado · {enlaceGenerado.label}
+                  </p>
+                  <p className="text-xs font-mono text-zinc-500 truncate mt-0.5">{enlaceGenerado.url}</p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(enlaceGenerado.texto);
+                      setCopiadoOk(true);
+                      setTimeout(() => setCopiadoOk(false), 3000);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" /> {copiadoOk ? '¡Copiado!' : 'Copiar texto y enlace'}
+                  </button>
+                  <a
+                    href={`mailto:?subject=${encodeURIComponent(enlaceGenerado.tipo === 'alta' ? 'Formulario de Alta de Contrato - ABANFOC S.L.' : 'Formulario de Finalización de Contrato - ABANFOC S.L.')}&body=${encodeURIComponent(enlaceGenerado.texto)}`}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Mail className="w-3.5 h-3.5" /> Enviar por correo
+                  </a>
+                </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(enlaceGenerado.url);
-                    setCopiadoOk(true);
-                    setTimeout(() => setCopiadoOk(false), 3000);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold cursor-pointer"
-                >
-                  <Copy className="w-3.5 h-3.5" /> {copiadoOk ? '¡Copiado!' : 'Copiar enlace'}
-                </button>
-                <a
-                  href={`mailto:?subject=${encodeURIComponent(enlaceGenerado.tipo === 'alta' ? 'Formulario de Alta de Contrato - ABANFOC S.L.' : 'Formulario de Finalización de Contrato - ABANFOC S.L.')}&body=${encodeURIComponent(`Hola,\n\nPor favor, rellena y firma el siguiente formulario de contrato en este enlace seguro:\n\n${enlaceGenerado.url}\n\nUn saludo,\nABANFOC S.L.`)}`}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
-                >
-                  <Mail className="w-3.5 h-3.5" /> Enviar por correo
-                </a>
-              </div>
+              <pre className="text-xs text-zinc-700 bg-zinc-50 border border-zinc-200 rounded-xl p-3 whitespace-pre-wrap font-sans leading-relaxed">
+                {enlaceGenerado.texto}
+              </pre>
             </div>
           )}
 
@@ -899,10 +937,56 @@ export default function Contratos() {
                 </table>
               </div>
             )}
+            {/* Selector único horizontal de mes revisión anual (y trimestral automático) */}
+            <div className="p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-zinc-800 uppercase">
+                  Mes revisión anual
+                </span>
+                <div className="flex items-center gap-3 text-[10px] font-bold text-zinc-500">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block" /> Anual
+                  </span>
+                  {tieneTrimestral && (
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" /> Trimestral (automático)
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+                {MESES_CONTRATO.map(mes => {
+                  const esAnual = mesesAnual[0] === mes;
+                  const esTrim = !esAnual && mesesTrimestralCalc.includes(mes);
+                  return (
+                    <button
+                      key={`mes-${mes}`}
+                      type="button"
+                      disabled={datosBloqueadosPorBaja}
+                      onClick={() => toggleMesAnual(mes)}
+                      title={esAnual ? `${mes} (Anual)` : esTrim ? `${mes} (Trimestral automático)` : `Seleccionar ${mes} como anual`}
+                      className={`px-1.5 py-2 rounded-lg text-[11px] font-bold border transition-all text-center ${
+                        esAnual
+                          ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs'
+                          : esTrim
+                          ? 'bg-amber-500 border-amber-500 text-white shadow-xs'
+                          : 'bg-white border-zinc-200 text-zinc-600 hover:border-zinc-400'
+                      } ${datosBloqueadosPorBaja ? 'opacity-80 cursor-not-allowed' : 'cursor-pointer'}`}
+                    >
+                      {mes.slice(0, 3)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
-          {/* Solicitante y Firma de Alta */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 border-t border-zinc-100 items-start">
+          {/* Solicitante y Firma de Alta (encapsulado en tarjeta verde) */}
+          <div className="p-5 rounded-2xl bg-emerald-50/50 border-2 border-emerald-200 space-y-4">
+            <div className="flex items-center gap-2 text-emerald-900 font-black text-sm uppercase">
+              <Check className="w-4 h-4 text-emerald-600" /> Alta del contrato
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             <div>
               <label className="block text-xs font-bold text-zinc-700 uppercase mb-1.5">
                 Persona que solicita este contrato *
@@ -944,9 +1028,10 @@ export default function Contratos() {
                   ref={canvasAltaRef}
                   width={420}
                   height={150}
-                  className="w-full h-36 bg-zinc-50 border-2 border-dashed border-zinc-300 rounded-2xl touch-none cursor-crosshair"
+                  className="w-full h-36 bg-white border-2 border-dashed border-emerald-300 rounded-2xl touch-none cursor-crosshair"
                 />
               )}
+            </div>
             </div>
           </div>
 
@@ -978,27 +1063,32 @@ export default function Contratos() {
                 </div>
               </div>
               {enlaceGenerado && enlaceGenerado.tipo === 'baja' && (
-                <div className="bg-white rounded-xl border border-emerald-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <p className="text-xs font-mono text-zinc-700 truncate flex-1">{enlaceGenerado.url}</p>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(enlaceGenerado.url);
-                        setCopiadoOk(true);
-                        setTimeout(() => setCopiadoOk(false), 3000);
-                      }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-bold cursor-pointer"
-                    >
-                      <Copy className="w-3.5 h-3.5" /> {copiadoOk ? '¡Copiado!' : 'Copiar enlace'}
-                    </button>
-                    <a
-                      href={`mailto:?subject=${encodeURIComponent(`Finalización de Contrato ${editingContrato.numeroContrato} - ABANFOC S.L.`)}&body=${encodeURIComponent(`Hola,\n\nPor favor, accede a este enlace seguro para firmar la finalización del contrato:\n\n${enlaceGenerado.url}\n\nUn saludo,\nABANFOC S.L.`)}`}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold cursor-pointer"
-                    >
-                      <Mail className="w-3.5 h-3.5" /> Enviar por correo
-                    </a>
+                <div className="bg-white rounded-xl border border-emerald-200 p-3 space-y-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <p className="text-xs font-mono text-zinc-700 truncate flex-1">{enlaceGenerado.url}</p>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(enlaceGenerado.texto);
+                          setCopiadoOk(true);
+                          setTimeout(() => setCopiadoOk(false), 3000);
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-bold cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" /> {copiadoOk ? '¡Copiado!' : 'Copiar texto y enlace'}
+                      </button>
+                      <a
+                        href={`mailto:?subject=${encodeURIComponent(`Finalización de Contrato ${editingContrato.numeroContrato} - ABANFOC S.L.`)}&body=${encodeURIComponent(enlaceGenerado.texto)}`}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold cursor-pointer"
+                      >
+                        <Mail className="w-3.5 h-3.5" /> Enviar por correo
+                      </a>
+                    </div>
                   </div>
+                  <pre className="text-xs text-zinc-700 bg-zinc-50 border border-zinc-200 rounded-lg p-2.5 whitespace-pre-wrap font-sans leading-relaxed">
+                    {enlaceGenerado.texto}
+                  </pre>
                 </div>
               )}
             </div>

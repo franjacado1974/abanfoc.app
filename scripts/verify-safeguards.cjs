@@ -3402,6 +3402,27 @@ if (fs.existsSync(pdfGenPath)) {
   if (!pdf166.includes('generarContratoMantenimientoPDF') || !pdf166.includes('Firma de Alta del Contrato') || !pdf166.includes('Firma de Baja / Finalización')) {
     errors.push('CRÍTICO: pdfGenerator.ts debe mantener generarContratoMantenimientoPDF con ambas firmas (Alta y Baja) (REGLA 166).');
   }
+
+  // 95. Verificación de Tarjeta Verde de Alta, Selector Único Horizontal de Meses, Texto Automático y Sello de Baja (AGENTS.md REGLA 167)
+  if (!pdf166.includes('Mes revisión anual:') || !pdf166.includes('Meses revisiones trimestrales:') || !pdf166.includes('Realizada la baja de forma correcta') || !pdf166.includes('No se realizarán más planificaciones para los mantenimientos contra incendios en este centro.') || !pdf166.includes('maxSelloW = 58')) {
+    errors.push('CRÍTICO: pdfGenerator.ts debe mantener etiquetas de meses sin paréntesis, confirmación de baja, texto negro de no planificación y sello oficial de 58x33 mm (REGLA 167).');
+  }
+}
+if (fs.existsSync(contratosPath166) && fs.existsSync(portalContratoPath166)) {
+  const con167 = fs.readFileSync(contratosPath166, 'utf8');
+  const por167 = fs.readFileSync(portalContratoPath166, 'utf8');
+  if (!con167.includes('bg-emerald-50/50 border-2 border-emerald-200') || !con167.includes('mesesTrimestralCalc') || !con167.includes('construirTextoEnlaceSeguro')) {
+    errors.push('CRÍTICO: Contratos.tsx debe mantener tarjeta verde de Alta, selector único horizontal de meses con cálculo trimestral y texto automático en enlace seguro (REGLA 167).');
+  }
+  if (!por167.includes('bg-emerald-50/50 border-2 border-emerald-200') || !por167.includes('mesesTrimestralCalc')) {
+    errors.push('CRÍTICO: PortalContrato.tsx debe mantener tarjeta verde de Alta y selector único horizontal de meses con cálculo trimestral (REGLA 167).');
+  }
+}
+if (fs.existsSync(firebasePath)) {
+  const fb167 = fs.readFileSync(firebasePath, 'utf8');
+  if (!fb167.includes('mesesAnual') || !fb167.includes('mesesTrimestral')) {
+    errors.push('CRÍTICO: firebase.tsx debe mantener mesesAnual y mesesTrimestral en ContratoMantenimiento (REGLA 167).');
+  }
 }
 
 // Resultado de la verificación
