@@ -748,12 +748,23 @@ export default function Contratos() {
       {view === 'form' && (
         <form onSubmit={handleSubmitContrato} className="max-w-4xl mx-auto bg-white rounded-3xl border border-zinc-200 p-6 sm:p-8 space-y-6 shadow-sm">
           {/* Texto formal */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-zinc-50 border border-zinc-200 text-sm text-zinc-800 leading-relaxed">
-            La empresa{' '}
-            <span className="font-black text-zinc-950 underline decoration-emerald-400">
-              {empresa.trim() || '[Nombre de la empresa]'}
-            </span>{' '}
-            contrata a <span className="font-black">ABANFOC S.L.</span>, empresa especializada en sistemas y mantenimientos contra incendios, para realizar trabajos de mantenimiento en el siguiente centro:
+          <div className="p-4 sm:p-5 rounded-2xl bg-zinc-50 border border-zinc-200 text-sm text-zinc-800 leading-relaxed space-y-2.5">
+            <p className="font-black text-zinc-900 uppercase tracking-wide text-xs">
+              OBJETO DEL CONTRATO
+            </p>
+            <p>
+              La empresa{' '}
+              <span className="font-black text-zinc-950 underline decoration-emerald-400">
+                {empresa.trim() || '[Nombre de la empresa]'}
+              </span>{' '}
+              contrata los servicios de <span className="font-black">ABANFOC, S.L.</span>, empresa especializada en protección contra incendios, para la realización de trabajos de mantenimiento preventivo y correctivo de las instalaciones y sistemas de protección contra incendios existentes en el centro que se identifica a continuación, perteneciente a su cliente final.
+            </p>
+            <p>
+              Los servicios se realizarán por encargo de la empresa contratante, de conformidad con la normativa vigente aplicable y con el alcance y las condiciones establecidos en el presente contrato.
+            </p>
+            <p>
+              La empresa contratante será la responsable del cumplimiento de las obligaciones económicas derivadas de los servicios prestados por <span className="font-black">ABANFOC, S.L.</span>, a quien corresponderá emitir las facturas a nombre de dicha empresa, con independencia de la relación comercial existente entre esta y su cliente final, así como del cobro de los servicios por parte de aquella.
+            </p>
           </div>
 
           {datosBloqueadosPorBaja && (

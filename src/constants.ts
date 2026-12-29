@@ -1,4 +1,4 @@
-export const APP_VERSION = 'V.29.12.26.I';
+export const APP_VERSION = 'V.29.12.26.N';
 
 /** Activo automáticamente cada año del 10 de diciembre al 10 de enero (inclusive). */
 export const esTemporadaNavidad = (fecha: Date = new Date()): boolean => {

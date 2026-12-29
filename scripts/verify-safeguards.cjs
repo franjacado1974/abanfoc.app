@@ -3403,9 +3403,9 @@ if (fs.existsSync(pdfGenPath)) {
     errors.push('CRÍTICO: pdfGenerator.ts debe mantener generarContratoMantenimientoPDF con ambas firmas (Alta y Baja) (REGLA 166).');
   }
 
-  // 95. Verificación de Tarjeta Verde de Alta, Selector Único Horizontal de Meses, Texto Automático y Sello de Baja (AGENTS.md REGLA 167)
-  if (!pdf166.includes('Mes revisión anual:') || !pdf166.includes('Meses revisiones trimestrales:') || !pdf166.includes('Realizada la baja de forma correcta') || !pdf166.includes('No se realizarán más planificaciones para los mantenimientos contra incendios en este centro.') || !pdf166.includes('maxSelloW = 58')) {
-    errors.push('CRÍTICO: pdfGenerator.ts debe mantener etiquetas de meses sin paréntesis, confirmación de baja, texto negro de no planificación y sello oficial de 58x33 mm (REGLA 167).');
+  // 95. Verificación de Tarjeta Verde de Alta, Selector Único Horizontal de Meses, Texto Automático y Sello de Baja/Alta en 3 columnas (AGENTS.md REGLA 167)
+  if (!pdf166.includes('Mes revisión anual:') || !pdf166.includes('Meses revisiones trimestrales:') || !pdf166.includes('Realizada la baja de forma correcta') || !pdf166.includes('Realizada el alta de los servicios de forma correcta.') || !pdf166.includes('Sello ABANFOC S.L.') || !pdf166.includes('CONTRATO DE SERVICIOS') || !pdf166.includes('OBJETO DEL CONTRATO')) {
+    errors.push('CRÍTICO: pdfGenerator.ts debe mantener título CONTRATO DE SERVICIOS, OBJETO DEL CONTRATO, etiquetas de meses, fila de 3 columnas (Alta, Baja, Sello ABANFOC S.L.) y confirmaciones de alta y baja al pie (REGLA 167).');
   }
 }
 if (fs.existsSync(contratosPath166) && fs.existsSync(portalContratoPath166)) {
