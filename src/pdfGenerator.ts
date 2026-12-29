@@ -7937,7 +7937,7 @@ export const generarContratoMantenimientoPDF = async (
     curY += 5.5;
 
     doc.setFont('helvetica', 'normal');
-    const parrafo2 = 'Los servicios se realizarán por encargo de la empresa contratante, de conformidad con la normativa vigente aplicable y con el alcance y las condiciones establecidos en el presente contrato.';
+    const parrafo2 = 'Los servicios se realizarán por encargo de la empresa contratante, de conformidad con la normativa vigente aplicable y con el alcance y las condiciones establecidos en el presente contrato en base al presupuesto previo enviado y aceptado.';
     const p2Lines = doc.splitTextToSize(parrafo2, maxFormalW);
     doc.text(p2Lines, margen, curY);
     curY += p2Lines.length * 4.2 + 1.5;
