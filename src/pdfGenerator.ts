@@ -8136,44 +8136,53 @@ export const generarContratoMantenimientoPDF = async (
     }
   }
 
-  // Paginación y confirmación al pie de página alineada a la izquierda
+  // Confirmación al pie de página alineada a la izquierda con tick verde (sin numeración "Página X de Y")
   const totalPages = (doc.internal as any).getNumberOfPages();
-  for (let i = 1; i <= totalPages; i++) {
-    doc.setPage(i);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(120, 120, 120);
-    doc.text(`Página ${i} de ${totalPages}`, pageWidth - margen, 287, { align: 'right' });
-  }
-
   doc.setPage(totalPages);
-  const footerMaxW = pageWidth - margen * 2 - 28;
-  if (tieneBaja) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(22, 101, 52);
-    doc.text('Realizada la baja de forma correcta', margen, 281);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.8);
-    doc.setTextColor(25, 25, 25);
-    const bajaLines = doc.splitTextToSize(
-      'No se realizarán más planificaciones para los mantenimientos contra incendios en este centro.',
-      footerMaxW
-    );
-    doc.text(bajaLines, margen, 285);
-  } else if (contrato.firmaSolicitante) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(22, 101, 52);
-    doc.text('Realizada el alta de los servicios de forma correcta.', margen, 278.5);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(25, 25, 25);
-    const altaLines = doc.splitTextToSize(
-      'Se incluirán los datos en el sistema para realizar planificaciones automáticas de los sistemas contra incendios para realizar mantenimientos periódicos autorizados desde la firma de este contrato.',
-      footerMaxW
-    );
-    doc.text(altaLines, margen, 282.5);
+
+  const tieneConfirmacion = tieneBaja || Boolean(contrato.firmaSolicitante);
+  if (tieneConfirmacion) {
+    const tickY = tieneBaja ? 278.5 : 276.5;
+    let textX = margen;
+    try {
+      const tickRaw = await fetchImageToBase64('/tick-verde.jpg');
+      if (tickRaw) {
+        const { base64: tickBase64, format } = await optimizarImagenParaPDF(tickRaw, 800, 0.75);
+        doc.addImage(tickBase64, format, margen, tickY, 8.5, 8.5);
+        textX = margen + 10.5;
+      }
+    } catch (e) {
+      console.warn('Error cargando tick verde en contrato PDF:', e);
+    }
+
+    const footerMaxW = pageWidth - margen - textX;
+    if (tieneBaja) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(22, 101, 52);
+      doc.text('Realizada la baja de forma correcta', textX, 281);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.8);
+      doc.setTextColor(25, 25, 25);
+      const bajaLines = doc.splitTextToSize(
+        'No se realizarán más planificaciones para los mantenimientos contra incendios en este centro.',
+        footerMaxW
+      );
+      doc.text(bajaLines, textX, 285);
+    } else if (contrato.firmaSolicitante) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(22, 101, 52);
+      doc.text('Realizada el alta de los servicios de forma correcta.', textX, 279);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(25, 25, 25);
+      const altaLines = doc.splitTextToSize(
+        'Se incluirán los datos en el sistema para realizar planificaciones automáticas de los sistemas contra incendios para realizar mantenimientos periódicos autorizados desde la firma de este contrato.',
+        footerMaxW
+      );
+      doc.text(altaLines, textX, 283);
+    }
   }
 
   const fileName = `${esBaja ? 'Baja_Contrato' : 'Contrato'}_${contrato.numeroContrato || 'CTR'}.pdf`;

@@ -2222,6 +2222,6 @@ Este archivo contiene reglas y directrices críticas de comportamiento y de arqu
   - Cabecera compacta con título (`CONTRATO DE SERVICIOS` / `SOLICITUD DE FINALIZACIÓN DE CONTRATO`) a la izquierda y `N.º de contrato:` a la derecha en la misma línea por encima de la línea roja.
   - **DATOS DEL CONTRATO Y CENTRO**: Datos generales con ancho completo y **`Mes revisión anual:`** / **`Meses revisiones trimestrales:`** debajo de las fechas de inicio y finalización.
   - **CONFORMIDAD Y FIRMAS (ALTA Y FINALIZACIÓN)** en una sola fila horizontal sin marcos (`roundedRect`): **Firma de Alta del Contrato**, **Firma de Baja / Finalización** y **Sello ABANFOC S.L.** (`empData.selloUrl`, optimizado con `optimizarImagenParaPDF`, tamaño máximo `62 × 30 mm`).
-  - Al pie de página alineado a la izquierda (`x = margen`):
+  - Al pie de página alineado a la izquierda (`x = margen`), sin numeración `Página X de Y`, precedido del icono **`/tick-verde.jpg`** (`8.5 × 8.5 mm` optimizado con `optimizarImagenParaPDF`):
     - Si `tieneBaja`: **`Realizada la baja de forma correcta`** (negrita verde) y **`No se realizarán más planificaciones para los mantenimientos contra incendios en este centro.`** (negro normal).
     - Si es alta firmada (`!tieneBaja && contrato.firmaSolicitante`): **`Realizada el alta de los servicios de forma correcta.`** (negrita verde) y **`Se incluirán los datos en el sistema para realizar planificaciones automáticas de los sistemas contra incendios para realizar mantenimientos periódicos autorizados desde la firma de este contrato.`** (negro normal).
